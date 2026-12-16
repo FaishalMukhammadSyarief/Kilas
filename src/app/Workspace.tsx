@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { CircleHelp, Menu, Monitor, Moon, PanelLeft, Sun } from 'lucide-react'
+import { CircleHelp, Menu, Monitor, Moon, Sun } from 'lucide-react'
 import { Dropdown, IconButton } from '../shared/ui/Controls'
 import { Dialog } from '../shared/ui/Overlays'
 import { Sidebar } from './Sidebar'
@@ -9,7 +9,7 @@ import styles from './App.module.css'
 
 const themes = { light: Sun, dark: Moon, system: Monitor }
 type Theme = keyof typeof themes
-type Mode = 'expanded' | 'dock' | 'hidden'
+type Mode = 'expanded' | 'dock'
 
 function ThemePicker() {
   const [theme, setTheme] = useState<Theme>('system')
@@ -36,7 +36,7 @@ const sidebarKey = 'kilas.sidebarMode'
 function readSidebarMode(): Mode {
   try {
     const saved = localStorage.getItem(sidebarKey)
-    if (saved === 'dock' || saved === 'hidden') return saved
+    if (saved === 'dock') return saved
   } catch {
     // Storage may be disabled by the browser.
   }
@@ -48,6 +48,8 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   const [mode, setMode] = useState<Mode>(readSidebarMode)
   const [drawer, setDrawer] = useState(false)
   const [help, setHelp] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const rail = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
 
@@ -61,7 +63,30 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   }
 
   const docked = mode === 'dock'
-  const visible = mode !== 'hidden'
+
+  useLayoutEffect(() => {
+    // Older browsers need the same inset as the CSS scroll timeline.
+    if (CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px')) return
+
+    const panel = rail.current!
+    const bar = header.current!
+    let lastOffset = -1
+
+    function syncHeight() {
+      const offset = Math.max(0, Math.min(bar.offsetHeight, bar.getBoundingClientRect().bottom))
+      if (offset === lastOffset) return
+      lastOffset = offset
+      panel.style.setProperty('--visible-header', `${offset}px`)
+    }
+
+    syncHeight()
+    window.addEventListener('scroll', syncHeight, { passive: true })
+    window.addEventListener('resize', syncHeight)
+    return () => {
+      window.removeEventListener('scroll', syncHeight)
+      window.removeEventListener('resize', syncHeight)
+    }
+  }, [])
 
   useEffect(() => {
     if (previousPath.current !== '/' && previousPath.current !== pathname) {
@@ -85,24 +110,16 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   return (
     <div className={styles.workspace} data-mode={mode}>
       <a className={styles.skip} href="#main">Skip to content</a>
-      <header className={styles.header}>
+      <header ref={header} className={styles.header}>
         <div className={styles.mobile}>
           <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawer(true)} />
         </div>
         <span className={styles.brand}>kilas<span>.</span></span>
-        <div className={styles.desktop}>
-          <IconButton
-            label={visible ? 'Hide sidebar' : 'Show sidebar'}
-            icon={PanelLeft}
-            aria-expanded={visible}
-            onClick={() => changeMode(visible ? 'hidden' : 'expanded')}
-          />
-        </div>
         <ThemePicker />
         <IconButton label="About Kilas" icon={CircleHelp} onClick={() => setHelp(true)} />
       </header>
       <div className={styles.layout}>
-        {visible && (
+        <div ref={rail} className={styles.rail}>
           <aside className={styles.sidebar}>
             <Sidebar
               key={pathname}
@@ -111,7 +128,7 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
               onToggle={() => changeMode(docked ? 'expanded' : 'dock')}
             />
           </aside>
-        )}
+        </div>
         <main id="main" ref={main} tabIndex={-1} className={styles.main}>
           <Outlet />
         </main>

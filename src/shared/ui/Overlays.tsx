@@ -48,6 +48,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
   const ref = useRef<HTMLSpanElement>(null)
 
   function show() {
+    if (!text) return
     const box = ref.current!.getBoundingClientRect()
     setPosition({
       left: Math.min(window.innerWidth - 100, Math.max(100, box.left + box.width / 2)),
@@ -82,7 +83,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       onClick={() => setPosition(undefined)}
     >
       {children}
-      {position && <span role="tooltip" style={position} className={styles.tip}>{text}</span>}
+      {text && position && <span role="tooltip" style={position} className={styles.tip}>{text}</span>}
     </span>
   )
 }

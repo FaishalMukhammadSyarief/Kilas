@@ -14,7 +14,7 @@ Kilas stands for Knowledge through Interactive Learning and Active Study. The **
 
 ## Editorial Workspace
 
-The utility header controls sidebar visibility, theme and help. The floating sidebar owns all route navigation, including Library sections. The desktop sidebar starts expanded (240 px). Expanded, dock (64 px) and hidden modes persist across routes and reloads via `localStorage`. Below 768 px the menu opens a modal drawer. The Study Player has a separate future layout boundary.
+The utility header provides theme selection and help. The floating sidebar owns all route navigation, including Library sections. The desktop sidebar starts expanded (240 px). The sidebar toggle switches between expanded and dock (64 px) modes. The choice persists across routes and reloads via `localStorage`. Icons stay aligned as the panel changes width over 240 ms. A sticky rail holds the bottom inset at the page padding. Only the top inset follows the visible header during scroll. Library scrolls within the space above Settings. Below 768 px the menu opens a modal drawer. The Study Player has a separate future layout boundary.
 
 Library children pair a 16 px icon with a label. A surface fill marks the active item. In development, the Folders section previews colored folder icons. Use the plus button to try a new name and icon color until reload.
 
