@@ -1,14 +1,12 @@
 # Architecture
 
-Flashy is a local-first SPA built with React, TypeScript, and Vite. `main.tsx` mounts React and `app/` connects the root route using React Router in declarative mode. Configure static hosting to serve `index.html` for client-side routes.
+Kilas is a local-first SPA built with React, TypeScript and Vite. `main.tsx` mounts React. React Router renders workspace routes through an outlet in `app/Workspace.tsx`. Reserve a sibling route for the future Study Player. Static hosts should serve `index.html` for client routes.
 
 ## Module boundaries
 
-- `app/` composes routes, providers, and eventually the application shell. Feature-specific code lives with its feature.
-- `features/` groups UI, CSS Modules, hooks, and feature logic by capability. Features can use `shared/`, `data/`, and `engine/`. The app composes features that need to work together.
-- `shared/` holds components, hooks, and utilities used by multiple features. Shared modules stay independent of feature internals.
-- `data/` will own persistence using IndexedDB through Dexie, including data models and versioned schemas. Features can subscribe to local queries with `dexie-react-hooks`.
-- `engine/` will hold learning rules as plain TypeScript, independent of React and storage.
-- `styles/` owns global CSS and theme tokens. Components colocate CSS Modules and use Lucide React for icons when needed.
-
-`app/` and `styles/` contain the current implementation. Add the other directories with their first concrete modules.
+- `app/` composes routes, the utility header, theme selection and sidebar. Today, Library and Settings currently expose headings for shell validation.
+- `features/` colocates components, CSS Modules, hooks and logic by capability. The Design Lab is lazy-loaded behind `import.meta.env.DEV`. Its sample state lives in memory.
+- `shared/ui/` owns reusable primitives. Keep feature content and routing in their callers.
+- `styles/` supplies the global baseline and semantic CSS variables. Local styles consume them through CSS Modules.
+- Add `data/` with the first persistence use case. It will own Dexie models, IndexedDB schemas, migrations and queries. Features can subscribe through `dexie-react-hooks`.
+- Add `engine/` with the first learning rules. Keep them independent of React and persistence.

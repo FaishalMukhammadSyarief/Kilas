@@ -1,6 +1,8 @@
-# Flashy
+# Kilas
 
-Flashy is the foundation for a local-first flashcard website. The root route renders a minimal React startup screen.
+**Knowledge through Interactive Learning and Active Study**
+
+Kilas is a local-first flashcard SPA. This milestone provides the visual foundation and responsive workspace.
 
 ## Run locally
 
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Open the URL printed by Vite. Development starts at `/design-lab`, an interactive gallery with sample content. Production starts at `/today`. Today, Library and Settings are route placeholders for testing navigation.
 
 ## Validate
 
@@ -19,8 +21,9 @@ Open the local URL printed by Vite.
 npm run typecheck
 npm run lint
 npm run build
+npm run preview
 ```
 
-Run `npm run preview` after building to serve `dist/` locally.
+Preview serves the production build from `dist/`.
 
 See the [repository guide](AGENTS.md), [architecture](docs/architecture.md), and [design system](docs/design-system.md).

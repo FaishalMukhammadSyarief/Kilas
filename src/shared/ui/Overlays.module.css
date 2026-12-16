@@ -1,0 +1,51 @@
+.dialog, .drawer {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+  padding: 0;
+  width: min(440px, 100% - var(--space-8));
+  max-height: calc(100dvh - var(--space-8));
+}
+.dialog::backdrop, .drawer::backdrop { background: var(--color-scrim); }
+.drawer {
+  margin: var(--space-4);
+  height: calc(100dvh - var(--space-8));
+  width: min(300px, 100% - var(--space-8));
+  background: var(--color-sidebar);
+}
+.content {
+  padding: min(var(--page-padding), var(--space-6));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 100%;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.heading button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+}
+.heading button:hover { background: var(--color-hover); }
+.anchor { display: inline-flex; }
+.tip {
+  position: fixed;
+  z-index: 5;
+  transform: translateX(-50%);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-control);
+  font: var(--type-small);
+  white-space: nowrap;
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
