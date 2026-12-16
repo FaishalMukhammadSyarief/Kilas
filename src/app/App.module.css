@@ -1,0 +1,16 @@
+.foundation {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: calc(var(--space-unit) * 12) calc(var(--space-unit) * 6);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  line-height: 1.1;
+}
+
+.status {
+  margin-block: calc(var(--space-unit) * 3) 0;
+}

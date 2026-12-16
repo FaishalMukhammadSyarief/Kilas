@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light;
+
+  --color-petrol: #243D3B;
+  --color-vermilion: #C14D32;
+  --color-mustard: #E7BE61;
+  --color-cream: #F6F2E9;
+  --color-ivory: #FFFDF8;
+  --color-light-border: #D9D5C9;
+  --color-dark-background: #192522;
+  --color-dark-surface: #263530;
+
+  --color-background: var(--color-cream);
+  --color-surface: var(--color-ivory);
+  --color-text: var(--color-petrol);
+  --color-accent: var(--color-vermilion);
+  --color-highlight: var(--color-mustard);
+  --color-border: var(--color-light-border);
+
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-body: 'DM Sans Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --space-unit: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-background: var(--color-dark-background);
+    --color-surface: var(--color-dark-surface);
+    --color-text: var(--color-cream);
+    --color-border: color-mix(in srgb, var(--color-surface), var(--color-cream) 24%);
+  }
+}
