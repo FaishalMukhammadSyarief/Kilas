@@ -27,7 +27,7 @@ export function BackupSettings({ notify }: { notify: (notice: Notice) => void })
     try {
       const next = parseBackup(await file.text())
       const before = await rawSnapshot()
-      setPreview({ next, before, invalid: recoveryFile(before).format !== 'kilas-backup-v1' })
+      setPreview({ next, before, invalid: recoveryFile(before).format !== 'kilas-backup-v2' })
     } catch {
       notify({ message: 'Cannot restore. Check the full Kilas backup file and local storage.', tone: 'error' })
     } finally {
@@ -40,16 +40,16 @@ export function BackupSettings({ notify }: { notify: (notice: Notice) => void })
       <span className={styles.icon}><History size={22} /></span>
       <div>
         <h2>Full backup</h2>
-        <p>Save the entire collection, including sessions, daily activity and settings. Restore replaces all local data.</p>
+        <p>Save the entire collection, including schedules, review logs, sessions and settings. Restore replaces all local data.</p>
         {safety && <button className={styles.recovery} onClick={() => downloadJson(safety, 'kilas-recovery')}>
-          {safety.format === 'kilas-backup-v1' ? 'Download pre-restore copy' : 'Download raw pre-restore data'}
+          {safety.format === 'kilas-backup-v2' ? 'Download pre-restore copy' : 'Download raw pre-restore data'}
         </button>}
       </div>
       <div className={styles.transfer}>
         <Button variant="secondary" disabled={busy} onClick={async () => {
           try {
             const file = recoveryFile(await rawSnapshot())
-            if (file.format === 'kilas-backup-v1') downloadJson(file, 'kilas-backup')
+            if (file.format === 'kilas-backup-v2') downloadJson(file, 'kilas-backup')
             else {
               downloadJson(file, 'kilas-raw-recovery')
               notify({ tone: 'error', message: 'Invalid records found. Raw data exported for manual recovery only.' })
@@ -73,9 +73,9 @@ export function BackupSettings({ notify }: { notify: (notice: Notice) => void })
           </Feedback>}
           <table className={styles.summary}>
             <thead><tr><th>Data</th><th>Current</th><th>Backup</th></tr></thead>
-            <tbody>{(['decks', 'cards', 'folders', 'sessions', 'history', 'preferences'] as const).map(key => (
+            <tbody>{(['decks', 'cards', 'folders', 'sessions', 'history', 'preferences', 'logs'] as const).map(key => (
               <tr key={key}>
-                <th>{key === 'history' ? 'Activity days' : key}</th>
+                <th>{key === 'history' ? 'Activity days' : key === 'logs' ? 'Review logs' : key}</th>
                 <td>{preview.before.tables[key].length}</td><td>{preview.next.tables[key].length}</td>
               </tr>
             ))}</tbody>

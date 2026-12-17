@@ -9,6 +9,7 @@ type SurfaceProps = {
   direction?: FlipDirection
   deck: string
   icon: LucideIcon
+  reversed?: boolean
   front: string
   back: string
   bookmarked: boolean
@@ -16,7 +17,8 @@ type SurfaceProps = {
   onFlip?: (answer: boolean) => void
 }
 
-export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, bookmarked, onBookmark, onFlip }: SurfaceProps) {
+export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, reversed = false, bookmarked, onBookmark, onFlip }: SurfaceProps) {
+  const faces = reversed ? [back, front] : [front, back]
   const [{ answer, axis }, setTurn] = useState({ answer: false, axis: direction })
   const control = useRef<HTMLButtonElement>(null)
   const press = useRef<{ x: number; y: number } | null>(null)
@@ -54,13 +56,13 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
             flip()
           }}>
           <div className={styles.turn} aria-live="polite" aria-atomic="true">
-            {[front, back].map((text, index) => {
+            {faces.map((text, index) => {
               const hidden = answer !== Boolean(index)
               const long = text.length > 120 || text.split('\n').length > 5
               return (
                 <div className={styles.face} key={index} inert={hidden} aria-hidden={hidden}>
                   <div className={styles.top}>
-                    <span>{index === 0 ? 'Question' : 'Answer'}</span>
+                    <span>{Boolean(index) === reversed ? 'Question' : 'Answer'}</span>
                     <Button variant="ghost" aria-label="Bookmark flashcard" aria-pressed={bookmarked}
                       className={styles.mark} onClick={onBookmark}>
                       <Bookmark size={20} aria-hidden />
@@ -75,8 +77,8 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
       </div>
       <Button autoFocus={!!onFlip} ref={control} className={styles.flip} onClick={flip}>
         <RotateCw size={16} aria-hidden />
-        <span aria-hidden={answer}>Show answer</span>
-        <span aria-hidden={!answer}>Show question</span>
+        <span aria-hidden={answer}>{reversed ? 'Show question' : 'Show answer'}</span>
+        <span aria-hidden={!answer}>{reversed ? 'Show answer' : 'Show question'}</span>
       </Button>
     </article>
   )

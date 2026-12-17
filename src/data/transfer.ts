@@ -35,7 +35,7 @@ export function parseExport(text: string, icons: string[]) {
       bookmarked: item.bookmarked === true, created: now + decks.length, lastStudied: null })
     for (const card of item.cards) {
       if (!validText(card.front, 4000) || !validText(card.back, 4000) ||
-        !Number.isInteger(card.interval) || card.interval < 0 || card.interval > 365 ||
+        !Number.isInteger(card.interval) || card.interval < 0 || card.interval > 36500 ||
         typeof card.bookmarked !== 'boolean' || !validDay(card.due)) throw new Error()
       cards.push({ revision: crypto.randomUUID(), id: crypto.randomUUID(), deckId: id, front: card.front, back: card.back,
         interval: card.interval, due: card.due, bookmarked: card.bookmarked === true, created: now + cards.length })
@@ -54,7 +54,7 @@ export function importDecks({ decks, cards }: ReturnType<typeof parseExport>) {
       check(Number.isSafeInteger(card.created) && card.created >= 0)
       validatePair(card)
       check(ids.has(card.deckId) && validDay(card.due) && Number.isInteger(card.interval) &&
-        card.interval >= 0 && card.interval <= 365 && typeof card.bookmarked === 'boolean')
+        card.interval >= 0 && card.interval <= 36500 && typeof card.bookmarked === 'boolean')
     }
     const names = new Set((await db.decks.toArray()).map(d => nameKey(d.name)))
     const folders = new Map((await db.folders.toArray()).map(f => [nameKey(f.name), f.id]))

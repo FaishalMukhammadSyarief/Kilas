@@ -5,15 +5,14 @@ import { addFolder, toggleDeck } from '../../data/records'
 import type { DeckRecord } from '../../data/model'
 import { readCollection } from '../../data/database'
 import { BackupSettings } from '../settings/Backup'
-import { begin } from '../../data/sessions'
 import { dayKey } from '../../engine/review'
 import { Toast, type Notice } from '../../shared/ui/Toast'
 import { CollectionContext, type Collection } from './collection'
 import { DeckDialog, type DeckPanel } from './DeckDialog'
 
 export function CollectionProvider({ children }: { children: ReactNode }) {
-  const [today, setToday] = useState(() => dayKey())
-  const data = useLiveQuery(() => readCollection(today).catch(() => null), [today])
+  const [now, setNow] = useState(Date.now)
+  const data = useLiveQuery(() => readCollection(dayKey(0, new Date(now)), now).catch(() => null), [now])
   const [panel, setPanel] = useState<DeckPanel>()
   const [notice, setNotice] = useState<Notice & { id: number }>()
   const serial = useRef(0)
@@ -25,8 +24,8 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   }, [theme])
 
   useEffect(() => {
-    const refresh = () => setToday(dayKey())
-    const timer = window.setInterval(refresh, 30000)
+    const refresh = () => setNow(Date.now())
+    const timer = window.setInterval(refresh, 15000)
     window.addEventListener('focus', refresh)
     return () => {
       clearInterval(timer)
@@ -85,16 +84,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     edit: deck => setPanel({ mode: 'edit', deck }),
     bookmark: deck => change(deck, 'bookmarked'),
     archive: deck => change(deck, 'archived'),
-    study: async (mode, deckId) => {
-      try {
-        const id = await begin(mode, deckId)
-        if (!id) return notify({ message: 'No cards available for this session.', tone: 'archive' })
-        setNotice(undefined)
-        navigate('/study/' + id)
-      } catch {
-        notify({ message: 'Could not start this session. Try again.', tone: 'error' })
-      }
-    },
+
   }
 
   return (

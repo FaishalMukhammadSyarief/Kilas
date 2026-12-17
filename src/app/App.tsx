@@ -6,6 +6,7 @@ import { useCollection } from '../features/decks/collection'
 import { Settings } from '../features/settings/Settings'
 import { Today } from '../features/today/Today'
 import { DeckPage } from '../features/decks/DeckPage'
+import { StudySetup } from '../features/study/StudySetup'
 import { StudyPlayer } from '../features/study/StudyPlayer'
 import { Library } from '../features/library/Library'
 
@@ -40,6 +41,7 @@ function WorkspaceRoutes() {
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<h1>Page not found</h1>} />
       </Route>
+      <Route path="study" element={<StudySetup />} />
       <Route path="study/:id" element={<StudyPlayer />} />
     </Routes>
   )

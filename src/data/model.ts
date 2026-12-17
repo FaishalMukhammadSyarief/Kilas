@@ -1,3 +1,6 @@
+import type { Schedule } from '../engine/schedule.ts'
+import type { Rating } from '../engine/review.ts'
+
 export const colors = ['Amber', 'Blue', 'Green', 'Vermilion'] as const
 export const icons = ['Electric', 'Leaf', 'Language', 'Globe', 'Science', 'Music', 'Mind', 'Art', 'Book', 'Ocean'] as const
 export const goals = [5, 10, 15, 20, 30, 50, 100] as const
@@ -24,14 +27,32 @@ export type Flashcard = {
   created: number
   due: string
   interval: number
+  fsrs?: Schedule
+  difficult?: boolean
 }
 
-export type Mode = 'review' | 'practice' | 'marked'
+// 'marked' is the pre-v3 saved-card practice mode.
+export type Mode = 'review' | 'practice' | 'marked' | 'free'
+export type Selection = 'all' | 'due' | 'bookmarked' | 'difficult'
+export type ReviewLog = {
+  id: string
+  sessionId: string
+  deckId: string
+  cardId: string
+  mode: Exclude<Mode, 'free'>
+  rating: Rating
+  at: number
+  nextDue?: number
+}
 export type Session = {
   id: string
   revision: string
   deckId?: string
   mode: Mode
+  selection?: Selection
+  position?: number
+  reversed?: boolean
+  seen?: string[]
   queue: string[]
   done: number
   retries: number

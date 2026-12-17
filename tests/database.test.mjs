@@ -3,7 +3,7 @@ import Dexie from 'dexie'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { db, readCollection } from '../src/data/database.ts'
-import { begin, rate } from '../src/data/sessions.ts'
+import { begin, browse, rate } from '../src/data/sessions.ts'
 import { addCards, addFolder, bookmarkCard, changePreferences, deleteCard, editCard, saveDeck, toggleDeck } from '../src/data/records.ts'
 import { fullBackup, parseBackup, rawSnapshot, recoveryCopy, recoveryFile, restoreBackup } from '../src/data/backup.ts'
 import { exportDecks, importDecks, parseExport } from '../src/data/transfer.ts'
@@ -94,7 +94,8 @@ test('reload and resume keep the run, order and counters, appending only new due
   assert.equal(resumed.id, initial.id)
   assert.equal(resumed.retries, 1)
   assert.deepEqual(resumed.queue.slice(0, -1), pending.queue)
-  assert.equal(resumed.queue.length, 21)
+  assert.equal(resumed.queue.length, 20)
+  assert.equal(resumed.queue.includes(initial.queue[0]), false) // Again is scheduled in one minute.
   assert.equal((await rate(pending, 'Good')).accepted, false)
 })
 
@@ -161,7 +162,7 @@ test('backup round trip preserves every table and identity, retaining the pre-re
     restored.tables[name].forEach((row, i) => assert.notEqual(row.revision, original.tables[name][i].revision))
   }
   assert.deepEqual((await recoveryCopy()).tables, before.tables)
-  assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-backup-v1')
+  assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-backup-v2')
   assert.equal((await session()).id, original.tables.sessions[0].id)
 })
 
@@ -219,7 +220,7 @@ test('v1 migration retains identities, progress, history and separate duplicate 
   old.close()
   await db.open()
   const { tables } = await fullBackup()
-  assert.equal(db.verno, 2)
+  assert.equal(db.verno, 3)
   assert.equal(tables.decks.length, 1)
   assert.equal(tables.decks[0].folder, 'b')
   assert.equal(tables.folders[1].name, 'school (2)')
@@ -263,6 +264,8 @@ test('a failed version upgrade leaves the v1 database and rows untouched', async
   assert.deepEqual(await old.table('cards').get('q'), card)
   assert.equal((await old.table('folders').get('invalid')).name, null)
   old.close()
+  await db.open()
+  assert.equal(await db.logs.count(), 0)
 })
 
 test('invalid local data has a raw recovery path but is never a validated restore file', async () => {
@@ -283,7 +286,7 @@ test('invalid local data has a raw recovery path but is never a validated restor
   assert.deepEqual((await recoveryCopy()).tables, preview.tables)
   assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-recovery-v1')
   assert.equal((await fullBackup()).tables.cards.length, good.tables.cards.length)
-  assert.equal(recoveryFile(await rawSnapshot()).format, 'kilas-backup-v1')
+  assert.equal(recoveryFile(await rawSnapshot()).format, 'kilas-backup-v2')
 })
 
 test('restoring identical data rejects pre-restore edits, new cards, Undo and ratings', async () => {
@@ -396,4 +399,144 @@ test('malformed activity cannot crash Today or be overwritten by a rating', asyn
   await restoreBackup(good, broken)
   assert.deepEqual((await recoveryCopy()).tables.history, broken.tables.history)
   assert.equal((await readCollection(dayKey())).week.at(-1), 0)
+})
+
+test('legacy backup keeps dates, identity and daily totals without synthetic reviews', async () => {
+  const original = await fullBackup()
+  const legacy = globalThis.structuredClone(original)
+  legacy.format = 'kilas-backup-v1'
+  legacy.schema = 2
+  delete legacy.tables.logs
+  legacy.tables.cards[0].interval = 15
+  legacy.tables.cards[0].due = dayKey(15)
+  legacy.tables.history.push({ day: dayKey(-2), count: 7 })
+  await rate(await session(), 'Good')
+  const next = parseBackup(JSON.stringify(legacy))
+  await restoreBackup(next, await rawSnapshot())
+  const card = await db.cards.get(legacy.tables.cards[0].id)
+  assert.equal(card.interval, 15)
+  assert.equal(card.due, legacy.tables.cards[0].due)
+  assert.equal(card.fsrs, undefined)
+  assert.equal(await db.logs.count(), 0)
+  assert.equal((await db.history.get(dayKey(-2))).count, 7)
+  assert.ok(!(await session()).queue.includes(card.id))
+})
+
+test('free browsing saves position, sides and distinct views without scheduling or logging', async () => {
+  const before = await fullBackup()
+  const id = await begin('free', undefined, { selection: 'all', size: 3 })
+  const get = () => db.sessions.get(id)
+  const start = await get()
+  assert.equal(start.queue.length, 3)
+  await browse(start, 'previous')
+  await assert.rejects(browse(start, 'next'))
+  await browse(await get(), 'reverse')
+  db.close()
+  await db.open()
+  assert.equal((await get()).position, 2)
+  assert.equal((await get()).reversed, true)
+  await browse(await get(), 'shuffle')
+  assert.deepEqual(new Set((await get()).queue), new Set(start.queue))
+  assert.equal((await rate(await get(), 'Good')).accepted, false)
+  await browse(await get(), 'finish')
+  const after = await fullBackup()
+  assert.equal((await get()).done, (await get()).seen.length)
+  for (const name of ['cards', 'history', 'logs']) assert.deepEqual(after.tables[name], before.tables[name])
+})
+
+test('mastery repeats a miss and filters difficult cards without changing FSRS state', async () => {
+  const deck = 'japanese'
+  const review = await session('review', deck)
+  await rate(review, 'Hard')
+  const card = await db.cards.get(review.queue[0])
+  const id = await begin('practice', deck, { selection: 'difficult', size: 5 })
+  const run = await db.sessions.get(id)
+  assert.deepEqual(run.queue, [card.id])
+  assert.deepEqual(await rate(run, 'Again'), { accepted: true, completed: false })
+  assert.deepEqual(await rate(await db.sessions.get(id), 'Good'), { accepted: true, completed: true })
+  const after = await db.cards.get(card.id)
+  assert.deepEqual(after.fsrs, card.fsrs)
+  assert.equal(after.due, card.due)
+  assert.equal(after.difficult, false)
+  assert.equal((await db.history.get(dayKey())).count, 1)
+  assert.equal(await db.logs.where('sessionId').equals(id).count(), 2)
+  assert.equal((await fullBackup()).tables.logs.length, 3)
+})
+
+test('fixed sessions, bookmark selection and overlapping due queues stay independent', async () => {
+  const card = await first()
+  await bookmarkCard(card)
+  const free = await begin('free', undefined, { selection: 'bookmarked', size: 2 })
+  const practice = await begin('practice', undefined, { selection: 'due', size: 2 })
+  const options = { selection: 'due', size: 2 }
+  const review = await begin('review', undefined, options)
+  await assert.rejects(begin('review', undefined, { ...options, selection: 'all' }))
+  await rate(await db.sessions.get(review), 'Again')
+  assert.equal(await begin('review', undefined, options), review)
+  assert.equal((await db.sessions.get(review)).queue.length, 1)
+  assert.equal((await db.sessions.get(practice)).queue.length, 2)
+  assert.deepEqual((await db.sessions.get(free)).queue, [card.id])
+  await bookmarkCard(await db.cards.get(card.id))
+  assert.equal(await db.sessions.get(free), undefined)
+})
+
+test('Undo restores overlapping queues, log, card and daily count and rejects replay', async () => {
+  const daily = await session()
+  const other = await begin('review', 'japanese', { selection: 'due', size: 1 })
+  const card = await db.cards.get(daily.queue[0])
+  let undo
+  await rate(daily, 'Good', token => { undo = token })
+  assert.equal(await db.sessions.get(other), undefined)
+  assert.equal(await db.logs.count(), 1)
+  await undo.run()
+  assert.equal(await db.logs.count(), 0)
+  assert.equal(await db.history.count(), 0)
+  assert.deepEqual((await db.sessions.get(other)).queue, [card.id])
+  assert.deepEqual((await db.sessions.get(daily.id)).queue, daily.queue)
+  assert.deepEqual(await db.cards.get(card.id), { ...card, revision: (await db.cards.get(card.id)).revision })
+  await assert.rejects(undo.run())
+  await rate(await db.sessions.get(daily.id), 'Hard', token => { undo = token })
+  const restored = await fullBackup()
+  await restoreBackup(restored, await rawSnapshot())
+  await assert.rejects(undo.run())
+  assert.equal(await db.logs.count(), 1)
+})
+
+test('invalid FSRS state, review logs and browse metadata cannot be restored', async () => {
+  await rate(await session(), 'Easy')
+  await begin('free', 'world', { selection: 'all', size: 3 })
+  const backup = await fullBackup()
+  for (const mutate of [
+    t => { t.cards.find(c => c.fsrs).fsrs.stability = -1 },
+    t => { t.cards.find(c => c.fsrs).fsrs.difficulty = 99 },
+    t => { t.logs[0].nextDue = 0 },
+    t => { t.logs[0].rating = 'Other' },
+    t => { t.sessions.find(s => s.mode === 'free').position = 10 },
+    t => { t.sessions.find(s => s.mode === 'free').seen = ['gone'] },
+  ]) {
+    const copy = globalThis.structuredClone(backup)
+    mutate(copy.tables)
+    await assert.rejects(restoreBackup(copy, backup))
+  }
+  assert.deepEqual((await fullBackup()).tables, backup.tables)
+})
+
+test('mastery Undo and a rejected log write never partially commit a grade', async () => {
+  const id = await begin('practice', 'world', { selection: 'all', size: 1 })
+  const run = await db.sessions.get(id)
+  let undo
+  await rate(run, 'Again', token => { undo = token })
+  await undo.run()
+  assert.equal((await db.sessions.get(id)).retries, 0)
+  assert.equal(await db.logs.count(), 0)
+  const daily = await session()
+  const before = await fullBackup()
+  function reject() { throw new Error('No space for log') }
+  db.logs.hook('creating', reject)
+  try {
+    await assert.rejects(rate(daily, 'Good'), /No space for log/)
+  } finally {
+    db.logs.hook('creating').unsubscribe(reject)
+  }
+  assert.deepEqual((await fullBackup()).tables, before.tables)
 })

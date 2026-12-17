@@ -8,13 +8,15 @@ export function dayKey(offset = 0, from = new Date()) {
   return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
 }
 
-export function intervalDays(previous: number, rating: Rating) {
-  switch (rating) {
-    case 'Again': return 0
-    case 'Hard': return 1
-    case 'Good': return Math.min(365, Math.max(3, previous * 2))
-    case 'Easy': return Math.min(365, Math.max(7, previous * 3))
+export function shuffle(ids: string[]) {
+  const result = [...ids]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const swap = result[i]
+    result[i] = result[j]
+    result[j] = swap
   }
+  return result
 }
 
 export function advance(queue: string[], rating: Rating) {

@@ -4,7 +4,7 @@ export type Section = 'all' | 'bookmarks' | 'folder' | 'archive'
 
 export const filters = {
   'All decks': () => true,
-  'Due today': (deck: Deck) => deck.due > 0,
+  'Due now': (deck: Deck) => deck.due > 0,
   Learning: (deck: Deck) => deck.lastStudied !== null && deck.mastered < deck.cards,
   Mastered: (deck: Deck) => deck.cards > 0 && deck.cards === deck.mastered,
   New: (deck: Deck) => deck.lastStudied === null,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Archive, ArchiveRestore, ArrowLeft, Bookmark, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { dueNow } from '../../engine/schedule'
 import { bookmarkCard, deleteCard } from '../../data/records'
 import type { Flashcard } from '../../data/model'
 import { ActionMenu } from '../../shared/ui/ActionMenu'
@@ -14,25 +15,18 @@ import { CardEditor } from './CardEditor'
 import page from '../../shared/ui/Page.module.css'
 import styles from './DeckPage.module.css'
 
-function StudyBanner({ deck, marked }: { deck: Deck; marked: number }) {
-  const { study, sessions } = useCollection()
-  const running = sessions.filter(s => s.deckId === deck.id && s.queue.length)
-  const review = running.some(s => s.mode === 'review')
-  const practice = running.some(s => s.mode === 'practice')
-  const saved = running.some(s => s.mode === 'marked')
+function StudyBanner({ deck }: { deck: Deck }) {
+  const { sessions } = useCollection()
+  const navigate = useNavigate()
+  const paused = sessions.find(s => s.deckId === deck.id && s.queue.length)
   return (
     <section className={styles.banner}>
       <div className={styles.motif} aria-hidden><span /></div>
       <p>{countLabel(deck.cards, 'card')} · {mastery(deck)}% mastered</p>
       <h2>{deck.due ? <><span>{deck.due}</span> {deck.due === 1 ? 'card' : 'cards'} due</> : 'All caught up!'}</h2>
       <div className={styles.buttons}>
-        {deck.due > 0 && <Button arrow onClick={() => study('review', deck.id)}>{review ? 'Resume review' : 'Start review'}</Button>}
-        <Button variant={deck.due ? 'secondary' : 'primary'} onClick={() => study('practice', deck.id)}>
-          {practice ? 'Resume practice' : 'Practice all'}
-        </Button>
-        {(marked > 0 || saved) && <Button variant="secondary" onClick={() => study('marked', deck.id)}>
-          <Bookmark size={16} />{saved ? 'Resume bookmarks' : 'Practice saved (' + marked + ')'}
-        </Button>}
+        <Button arrow onClick={() => navigate('/study?deck=' + deck.id)}>Study deck</Button>
+        {paused && <Button variant="secondary" onClick={() => navigate('/study/' + paused.id)}>Resume</Button>}
       </div>
     </section>
   )
@@ -40,7 +34,7 @@ function StudyBanner({ deck, marked }: { deck: Deck; marked: number }) {
 
 export function DeckPage() {
   const { deckId } = useParams()
-  const { decks, cards, today, edit, archive, bookmark, save } = useCollection()
+  const { decks, cards, today, now, edit, archive, bookmark, save } = useCollection()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All cards')
   const [editor, setEditor] = useState<Flashcard | 'new'>()
@@ -52,9 +46,8 @@ export function DeckPage() {
     <Link to="/library">Open library</Link>
   </EmptyState>
   const all = cards.filter(c => c.deckId === deck.id)
-  const marked = all.filter(c => c.bookmarked).length
   const search = query.trim().toLowerCase()
-  const matches = all.filter(c => (filter === 'All cards' || (filter === 'Bookmarked' ? c.bookmarked : c.due <= today))
+  const matches = all.filter(c => (filter === 'All cards' || (filter === 'Bookmarked' ? c.bookmarked : dueNow(c, today, now)))
     && [c.front, c.back].some(text => text.toLowerCase().includes(search)))
   function reset() {
     setFilter('All cards')
@@ -78,14 +71,14 @@ export function DeckPage() {
           : <Button onClick={() => setEditor('new')}><Plus size={18} />Add cards</Button>}
       </header>
       {deck.archived ? <p>This deck is archived. Restore it to study or edit cards.</p>
-        : deck.cards > 0 && <StudyBanner deck={deck} marked={marked} />}
+        : deck.cards > 0 && <StudyBanner deck={deck} />}
       {all.length > 0 ? (
         <section className={styles.collection}>
           <div className={styles.tools}>
             <Input label="" icon={Search} type="search" aria-label="Search cards" placeholder="Search questions and answers…"
               value={query} onChange={e => setQuery(e.target.value)} />
             <Dropdown aria-label="Filter cards" value={filter} onChange={e => setFilter(e.target.value)}>
-              <option>All cards</option><option>Due today</option><option>Bookmarked</option>
+              <option>All cards</option><option>Due now</option><option>Bookmarked</option>
             </Dropdown>
           </div>
           {matches.length ? <ul className={styles.list}>
@@ -97,8 +90,9 @@ export function DeckPage() {
                   <p>{card.back}</p>
                 </div>
                 {!deck.archived && <>
-                  <span className={styles.due} data-due={card.due <= today}>
-                    {card.due <= today ? 'Due today' : new Date(card.due + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  <span className={styles.due} data-due={dueNow(card, today, now)}>
+                    {dueNow(card, today, now) ? 'Due now' : card.fsrs && new Date(card.fsrs.due).toDateString() === new Date(now).toDateString()
+                      ? new Date(card.fsrs.due).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date(card.due + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                   </span>
                   <div className={styles.actions}>
                     <IconButton label="Bookmark card" aria-label={'Bookmark card ' + (index + 1)} icon={Bookmark} aria-pressed={card.bookmarked}

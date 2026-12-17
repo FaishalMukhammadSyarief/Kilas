@@ -18,16 +18,20 @@ Open [Today](http://127.0.0.1:5279/today). Keep the same browser profile, hostna
 ## Learn
 
 - Open Library → New deck → Add cards. Paste two spreadsheet columns or write one `question :: answer` pair per line.
-- Start a daily or single-deck review. Flip with Space, then rate with 1–4. Again returns the card to the queue. Hard schedules tomorrow. Good and Easy start at three and seven days, then extend the interval. A card counts as mastered at seven days.
-- Escape or Exit leaves the session. Resume from Today or the deck. Practice all and Practice saved use 1–2 and leave scheduling and daily goals unchanged.
+- Use **Study now** on Today for the collection, or **Study deck** for one deck. Pick a mode, card selection and session size. Shuffle before starting to draw a random subset.
+- **Free Review** lets you browse with ← and →, flip with Space, shuffle with S and swap sides with R. Finish shows how many distinct cards you viewed.
+- **Mastery Mode** repeats a missed card at the end. After flipping, press 1 for Not yet or 2 for Remembered. Free Review and Mastery leave FSRS dates and the daily goal unchanged.
+- **Spaced Repetition** takes due cards only. Flip with Space, then use 1–4 for Again, Hard, Good or Easy. The hints come from FSRS. Each rating counts toward the daily goal. Even a short delay like one minute means the card leaves this session and becomes available again when due.
+- **Difficult** includes cards last rated Again, Hard or Not yet. Choose **Bookmarked** to study saved cards.
+- Press Z to undo the latest rating while the player remains open, including on the summary screen. Escape or Exit pauses a session. Resume from Today, a deck or its setup screen.
 - Settings controls theme, daily goal and flip direction. Reopen the same editor in the same tab to recover a draft after navigation or reload. Draft recovery depends on session storage. If a deck changed, check the destination and choose **Use current deck** before saving new cards. For a conflicting edit, copy the draft before reopening the latest card.
 
 ## Transfer and recovery
 
-- **Settings → Collection transfer** uses `kilas-decks-v1`. Import creates separate copies and preserves existing decks. Folder names match after trimming, Unicode normalization and lowercasing.
-- **Settings → Full backup → Back up** downloads `kilas-backup-v1`. This includes decks, cards, folders, sessions, daily history and preferences with their IDs. Keep the plain JSON file private and outside the browser. The sidebar preference and unsaved drafts are outside IndexedDB.
-- **Restore** validates the file and previews its contents. **Replace data** replaces all six tables. If the collection changes during preview, reopen the file. After success, use **Download pre-restore copy** to recover the previous collection. Local recovery holds one copy until the next successful restore or site data removal. Restore preserves IDs and invalidates pending edits and ratings from earlier tabs.
-- If local records are invalid, **Back up** downloads a `kilas-recovery-v1` snapshot for manual recovery. Keep this file. Only a validated `kilas-backup-v1` file can be restored. The same controls appear if the collection cannot load. After replacing invalid data, use **Download raw pre-restore data** to save the previous records.
+- **Settings → Collection transfer** uses `kilas-decks-v1`. Import creates separate copies and preserves existing decks. Folder names match after trimming, Unicode normalization and lowercasing. This portable format carries the due day and interval. Use full backups for precise FSRS times, memory state and logs.
+- **Settings → Full backup → Back up** downloads `kilas-backup-v2`. This includes decks, cards with FSRS state, folders, sessions, daily history, review logs and preferences with their IDs. Keep the plain JSON file private and outside the browser. The sidebar preference and unsaved drafts are outside IndexedDB.
+- **Restore** validates the file and previews its contents. **Replace data** replaces all seven tables. Older v1 backups are accepted. Legacy due dates and intervals stay in place until the next scheduled rating starts FSRS. Older sessions have no detailed rating logs. If the collection changes during preview, reopen the file. After success, use **Download pre-restore copy** to recover the previous collection. Local recovery holds one copy until the next successful restore or site data removal. Restore preserves IDs and invalidates pending edits and ratings from earlier tabs.
+- If local records are invalid, **Back up** downloads a `kilas-recovery-v1` snapshot for manual recovery. Keep this file. Only validated full backups can be restored. The same controls appear if the collection cannot load. After replacing invalid data, use **Download raw pre-restore data** to save the previous records.
 
 ## Validate
 

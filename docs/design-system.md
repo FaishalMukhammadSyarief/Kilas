@@ -28,7 +28,9 @@ On route changes, sections fade in over 400 ms each with 70 ms between starts, c
 
 ### Today and Library
 
-Today pairs a Petrol review panel with a daily goal ring and seven days of activity. The ring and percentage fill together over 840 ms. The bars rise from left to right, 36 ms apart. The time estimate assumes 30 seconds per card. Start and Resume open the Study Player. Daily session progress appears inside the review panel. A paused single-deck session has its own resume row. New collections and cleared queues use distinct illustrations.
+Today pairs a Petrol review panel with a daily goal ring and seven days of activity. The ring and percentage fill together over 840 ms. The bars rise from left to right, 36 ms apart. The time estimate assumes 30 seconds per card. Study now opens Study Setup. The latest paused session has a direct resume row. Daily session progress uses the selected queue size.
+
+Study Setup pairs three illustrated mode choices with separate card filters and size controls. On narrow screens each mode becomes a compact horizontal row. The selected treatment uses the semantic selection color and a check. The player keeps the card stack central, swaps the response area between browse controls and ratings, and repeats the chosen illustration on the summary. New collections and cleared queues use distinct illustrations.
 
 Library places search, filters, sorting and the layout switch above the results. Cards use [Deck](../src/shared/ui/Deck.tsx) for the same animated icon stack and sliding Grid/List selector as Design Lab. Bookmark icons toggle bookmarks, the menu edits or archives a deck, and the card opens the deck. The deck page pairs a Petrol study panel with searchable question and answer rows. The card editor accepts one card or multiple pasted pairs. The compact list leaves detailed mastery in the overview on small screens.
 

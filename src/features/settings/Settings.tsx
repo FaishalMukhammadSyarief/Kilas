@@ -61,8 +61,8 @@ export function Settings() {
       {about && (
         <Dialog title="About Kilas" onClose={() => setAbout(false)}>
           <p>Create decks in Library. Each card starts in your daily review queue.</p>
-          <p>Try to recall the answer before flipping. Again repeats a card this session. Hard brings it back tomorrow. Good and Easy increase the interval as you learn.</p>
-          <p>Mastery counts cards with at least seven days between reviews. Free practice leaves schedules and daily goals unchanged.</p>
+          <p>Spaced Repetition uses FSRS to schedule due cards. Flip to see your estimated intervals. Use 1–4 to rate and Z to undo the last rating.</p>
+          <p>Free Review lets you browse both sides. Mastery Mode repeats missed cards until remembered. Neither updates your schedule or daily goal.</p>
         </Dialog>
       )}
     </div>

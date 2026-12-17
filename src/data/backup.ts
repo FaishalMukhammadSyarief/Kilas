@@ -1,22 +1,23 @@
 import Dexie, { type Table } from 'dexie'
 import { db } from './database.ts'
-import { sessionState } from './queues.ts'
+import { ratings } from '../engine/review.ts'
+import { scopeKey, sessionState } from './queues.ts'
 import { check, checkCount, identifier, nameKey, validDay, validateDeck, validateFolder, validatePair, validatePreferences } from './validate.ts'
 
 async function snapshot() {
   check(db.tables.length === names.length && names.every(name => db.tables.some(table => table.name === name)))
-  const [decks, cards, folders, sessions, history, preferences] = await Promise.all([
+  const [decks, cards, folders, sessions, history, preferences, logs] = await Promise.all([
     db.decks.toArray(), db.cards.toArray(), db.folders.toArray(),
-    db.sessions.toArray(), db.history.toArray(), db.preferences.toArray(),
+    db.sessions.toArray(), db.history.toArray(), db.preferences.toArray(), db.logs.toArray(),
   ])
-  return { decks, cards, folders, sessions, history, preferences }
+  return { decks, cards, folders, sessions, history, preferences, logs }
 }
 
 type Tables = Awaited<ReturnType<typeof snapshot>>
-export type Backup = { format: 'kilas-backup-v1'; schema: 2; created: number; tables: Tables }
+export type Backup = { format: 'kilas-backup-v2'; schema: 3; created: number; tables: Tables }
 // The recovery store may contain invalid legacy rows. Its contents are never trusted as restore input.
-export type RecoverySnapshot = { format: 'kilas-recovery-v1'; schema: 2; created: number; tables: Tables }
-const names = ['decks', 'cards', 'folders', 'sessions', 'history', 'preferences'] as const
+export type RecoverySnapshot = { format: 'kilas-recovery-v1'; schema: 3; created: number; tables: Tables }
+const names = ['decks', 'cards', 'folders', 'sessions', 'history', 'preferences', 'logs'] as const
 
 function keys(value: object, allowed: readonly string[]) {
   check(value && typeof value === 'object' && !Array.isArray(value))
@@ -33,9 +34,17 @@ function uniqueNames(rows: { name: string }[]) {
 }
 
 export function parseBackup(text: string): Backup {
-  const file: Backup = JSON.parse(text)
-  keys(file, ['format', 'schema', 'created', 'tables'])
-  check(file.format === 'kilas-backup-v1' && file.schema === 2)
+  const input = JSON.parse(text)
+  keys(input, ['format', 'schema', 'created', 'tables'])
+  const legacy = input.format === 'kilas-backup-v1' && input.schema === 2
+  if (legacy) {
+    check(input.tables && !('logs' in input.tables))
+    input.tables.logs = []
+    input.schema = 3
+    input.format = 'kilas-backup-v2'
+  }
+  const file: Backup = input
+  check(file.format === 'kilas-backup-v2' && file.schema === 3)
   timestamp(file.created)
   keys(file.tables, names)
   const { decks, cards, folders, sessions, history, preferences } = file.tables
@@ -49,7 +58,7 @@ export function parseBackup(text: string): Backup {
       identifier(id)
       check(!ids.has(id))
       ids.add(id)
-      if (name !== 'folders' && name !== 'history') {
+      if (name !== 'folders' && name !== 'history' && name !== 'logs') {
         check('revision' in row)
         identifier(row.revision)
       }
@@ -74,27 +83,61 @@ export function parseBackup(text: string): Backup {
   }
   uniqueNames(decks)
   const byDeck = new Map(decks.map(d => [d.id, d]))
+  const byCard = new Map(cards.map(c => [c.id, c]))
   for (const card of cards) {
-    keys(card, ['id', 'revision', 'deckId', 'front', 'back', 'bookmarked', 'created', 'due', 'interval'])
+    keys(card, ['id', 'revision', 'deckId', 'front', 'back', 'bookmarked', 'created', 'due', 'interval', ...(legacy ? [] : ['fsrs', 'difficult'])])
     check(byDeck.has(card.deckId) && typeof card.bookmarked === 'boolean')
     validatePair(card)
     timestamp(card.created)
     checkCount(card.interval)
-    check(card.interval <= 365 && validDay(card.due))
+    check(card.interval <= 36500 && validDay(card.due))
+    if (card.difficult !== undefined) check(typeof card.difficult === 'boolean')
+    if (card.fsrs !== undefined) {
+      const f = card.fsrs
+      keys(f, ['due', 'last_review', 'state', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days',
+        'learning_steps', 'reps', 'lapses'])
+      timestamp(f.due)
+      timestamp(f.last_review)
+      check(f.due > f.last_review && [1, 2, 3].includes(f.state))
+      check(Number.isFinite(f.stability) && f.stability > 0 && Number.isFinite(f.difficulty) && f.difficulty >= 1 && f.difficulty <= 10)
+      for (const n of [f.elapsed_days, f.scheduled_days, f.learning_steps, f.reps, f.lapses]) checkCount(n)
+      check(f.reps > 0 && f.lapses <= f.reps && f.scheduled_days === card.interval)
+    }
   }
   for (const row of history) {
     keys(row, ['day', 'count'])
     check(validDay(row.day))
     checkCount(row.count)
   }
-  const byCard = new Map(cards.map(c => [c.id, c]))
+  const bySession = new Map(sessions.map(s => [s.id, s]))
+  // Historical IDs remain meaningful even after a card or interrupted run is removed.
+  for (const log of file.tables.logs) {
+    keys(log, ['id', 'sessionId', 'deckId', 'cardId', 'mode', 'rating', 'at', 'nextDue'])
+    identifier(log.sessionId)
+    identifier(log.deckId)
+    identifier(log.cardId)
+    const run = bySession.get(log.sessionId)
+    check(!run || (run.mode === log.mode && (!run.deckId || run.deckId === log.deckId)))
+    check(byDeck.has(log.deckId) && (!byCard.has(log.cardId) || byCard.get(log.cardId)?.deckId === log.deckId))
+    timestamp(log.at)
+    check(ratings.includes(log.rating))
+    if (log.mode === 'review') {
+      check(log.nextDue !== undefined && log.nextDue > log.at)
+      timestamp(log.nextDue)
+    } else {
+      check(['practice', 'marked'].includes(log.mode) && log.nextDue === undefined &&
+        (log.rating === 'Good' || log.rating === 'Again'))
+    }
+  }
   const active = new Set<string>()
   for (const session of sessions) {
-    keys(session, ['id', 'revision', 'deckId', 'mode', 'queue', 'done', 'retries', 'updated'])
+    keys(session, ['id', 'revision', 'deckId', 'mode', 'queue', 'done', 'retries', 'updated',
+      ...(legacy ? [] : ['selection', 'position', 'seen', 'reversed'])])
+    if (session.seen) session.seen.forEach(identifier)
     const state = sessionState(session, byDeck, byCard)
     check(state !== 'unavailable')
     if (state === 'completed') continue
-    const scope = session.mode + '/' + (session.deckId ?? '')
+    const scope = scopeKey(session)
     check(!active.has(scope))
     active.add(scope)
   }
@@ -103,11 +146,11 @@ export function parseBackup(text: string): Backup {
 
 export async function rawSnapshot(): Promise<RecoverySnapshot> {
   const tables = await db.transaction('r', db.tables, snapshot)
-  return { format: 'kilas-recovery-v1', schema: 2, created: Date.now(), tables }
+  return { format: 'kilas-recovery-v1', schema: 3, created: Date.now(), tables }
 }
 
 function validatedCopy(raw: RecoverySnapshot | Backup): Backup {
-  return parseBackup(JSON.stringify({ ...raw, format: 'kilas-backup-v1' }))
+  return parseBackup(JSON.stringify({ ...raw, format: Number(raw.schema) === 2 ? 'kilas-backup-v1' : 'kilas-backup-v2' }))
 }
 
 export async function fullBackup(): Promise<Backup> {

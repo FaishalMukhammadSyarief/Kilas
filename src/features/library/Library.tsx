@@ -75,7 +75,7 @@ function CollectionView({ scope, title, section, layout, setLayout, sort, setSor
             value={query} onChange={event => setQuery(event.target.value)} />
           <Dropdown aria-label="Filter decks" icon={SlidersHorizontal} value={filter}
             onChange={event => setFilter(event.target.value as keyof typeof filters)}>
-            {Object.keys(filters).filter(key => !(archive && key === 'Due today')).map(key => <option key={key}>{key}</option>)}
+            {Object.keys(filters).filter(key => !(archive && key === 'Due now')).map(key => <option key={key}>{key}</option>)}
           </Dropdown>
           <Dropdown aria-label="Sort decks" icon={ArrowDownWideNarrow} value={sort}
             onChange={event => setSort(event.target.value as keyof typeof orders)}>
