@@ -221,3 +221,19 @@
 @container (max-width: 310px) {
   .ratings { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 }
+.sheet[data-player=true] {
+  gap: clamp(12px, 2.6dvh, 24px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet[data-player=true] .deck { min-width: 0; overflow-wrap: anywhere; }
+.sheet[data-player=true] .turn { min-height: clamp(224px, 40dvh, 350px); }
+.sheet[data-player=true] .face { padding-block: 54px 36px; }
+.sheet[data-player=true] .face p { max-width: min(100%, 25ch); font-size: clamp(1.125rem, 5.2cqi, 1.875rem); }
+.sheet[data-player=true] .face .long { max-width: 100%; font-size: 1rem; }
+.sheet[data-player=true] .pile { margin-bottom: 24px; }
+.keycap:has(small) { gap: var(--space-unit); padding-block: var(--space-2); min-height: 80px; }
+.keycap small { font: var(--type-meta); }
+@container (max-width: 310px) {
+  .ratings:has(small) { grid-auto-flow: column; grid-template-columns: repeat(4, 1fr); gap: var(--space-unit); }
+  .keycap small { font-size: .6875rem; }
+}

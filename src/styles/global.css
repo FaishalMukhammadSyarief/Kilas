@@ -26,3 +26,13 @@ button { border: 0; padding: 0; background: transparent; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 svg { flex-shrink: 0; }
+.startup {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  padding: var(--page-padding);
+  text-align: center;
+}
+.startup button { text-decoration: underline; }

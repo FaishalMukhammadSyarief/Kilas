@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import styles from './Overlays.module.css'
 
 type DialogProps = {
-  title: string
+  title: ReactNode
   children: ReactNode | ((close: () => void) => ReactNode)
   onClose: () => void
   drawer?: boolean

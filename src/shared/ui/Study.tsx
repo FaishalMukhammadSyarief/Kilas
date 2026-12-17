@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Check, ChevronsRight, Minus, RefreshCw, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from './Controls'
 import styles from './Study.module.css'
@@ -13,17 +13,33 @@ type SurfaceProps = {
   back: string
   bookmarked: boolean
   onBookmark: () => void
+  onFlip?: (answer: boolean) => void
 }
 
-export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, bookmarked, onBookmark }: SurfaceProps) {
+export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, bookmarked, onBookmark, onFlip }: SurfaceProps) {
   const [{ answer, axis }, setTurn] = useState({ answer: false, axis: direction })
   const control = useRef<HTMLButtonElement>(null)
   const press = useRef<{ x: number; y: number } | null>(null)
   // Capture the axis only on a flip. Changing the setting keeps the current side still.
-  const flip = () => setTurn(previous => ({ answer: !previous.answer, axis: direction }))
+  const flip = () => {
+    setTurn({ answer: !answer, axis: direction })
+    onFlip?.(!answer)
+  }
+
+  useEffect(() => {
+    if (!onFlip) return
+    function shortcut(event: KeyboardEvent) {
+      if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof HTMLElement && event.target.closest('button, input, select, textarea, p')) return
+      event.preventDefault()
+      if (!event.repeat) control.current?.click()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [onFlip])
 
   return (
-    <article className={styles.sheet} data-answer={answer} data-axis={axis} aria-label={deck}>
+    <article className={styles.sheet} data-player={!!onFlip} data-answer={answer} data-axis={axis} aria-label={deck}>
       <div className={styles.deck}><Icon size={16} aria-hidden />{deck}</div>
       <div className={styles.pile}>
         <div className={styles.space}
@@ -40,7 +56,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
           <div className={styles.turn} aria-live="polite" aria-atomic="true">
             {[front, back].map((text, index) => {
               const hidden = answer !== Boolean(index)
-              const long = text.length > 120
+              const long = text.length > 120 || text.split('\n').length > 5
               return (
                 <div className={styles.face} key={index} inert={hidden} aria-hidden={hidden}>
                   <div className={styles.top}>
@@ -57,7 +73,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
           </div>
         </div>
       </div>
-      <Button ref={control} className={styles.flip} onClick={flip}>
+      <Button autoFocus={!!onFlip} ref={control} className={styles.flip} onClick={flip}>
         <RotateCw size={16} aria-hidden />
         <span aria-hidden={answer}>Show answer</span>
         <span aria-hidden={!answer}>Show question</span>
@@ -79,18 +95,24 @@ const ratings = {
   ],
 }
 
-type RatingProps = { mode: keyof typeof ratings; value: string; onRate: (rating: string) => void }
+type RatingProps = {
+  mode: keyof typeof ratings
+  value: string
+  onRate: (rating: string) => void
+  hints?: string[]
+}
 
-export function RatingControls({ mode, value, onRate }: RatingProps) {
+export function RatingControls({ mode, value, onRate, hints }: RatingProps) {
   const [strikes, setStrikes] = useState<Record<string, number>>({})
   return (
     <div role="group" aria-label={mode === 'mastery' ? 'Mastery' : 'Recall'} className={styles.ratings}>
-      {ratings[mode].map(({ label, tone, icon: Icon }) => {
+      {ratings[mode].map(({ label, tone, icon: Icon }, index) => {
         const count = strikes[label] ?? 0
         // RefreshCw is symmetric every half turn. Keep it mounted so interrupted turns continue smoothly.
         const rotating = Icon === RefreshCw
         return (
           <button key={label} type="button" aria-pressed={value === label}
+            aria-keyshortcuts={hints ? String(index + 1) : undefined}
             style={{ color: 'var(--color-' + tone + ')' }} onClick={() => {
               setStrikes(previous => ({ ...previous, [label]: (previous[label] ?? 0) + 1 }))
               onRate(label)
@@ -99,6 +121,7 @@ export function RatingControls({ mode, value, onRate }: RatingProps) {
               <Icon key={rotating ? 'rotate' : count} data-tone={tone} size={20} strokeWidth={2.2} aria-hidden
                 style={rotating ? { rotate: count * 180 + 'deg' } : undefined} />
               {label}
+              {hints && <small>{hints[index]}</small>}
             </span>
           </button>
         )

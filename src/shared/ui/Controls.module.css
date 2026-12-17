@@ -96,7 +96,9 @@
 .icon[aria-pressed='true'] svg {
   color: var(--color-accent);
   fill: currentColor;
-  animation: save var(--motion-pop);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon[aria-pressed='true'] svg[data-pop] { animation: save var(--motion-pop); }
 }
 @keyframes save {
   0% { scale: .95; fill: transparent; }

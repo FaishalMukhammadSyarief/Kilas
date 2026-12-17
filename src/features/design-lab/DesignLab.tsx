@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import {
   Bookmark, CheckCircle2, CircleAlert, CircleX, Heart, Info,
-  LayoutGrid, Leaf, List, LoaderCircle, Plus, Search, Shuffle, Zap,
+  Leaf, LoaderCircle, Plus, Search, Shuffle, Zap,
 } from 'lucide-react'
 import { Button, Choice, Dropdown, Feedback, IconButton, Input } from '../../shared/ui/Controls'
+import { DeckCard, LayoutSwitch } from '../../shared/ui/Deck'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { Card, Cluster, Grid, Stack } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
@@ -69,10 +70,7 @@ function Controls() {
         <Input label="Search" type="search" placeholder="Search decks…" icon={Search}
           error={invalid ? 'Enter at least two characters.' : undefined} />
         <div className={styles.choices}>
-          <div className={styles.segments} role="radiogroup" aria-label="Deck layout">
-            <Choice type="radio" name="layout" value="grid" label="Grid" icon={LayoutGrid} defaultChecked />
-            <Choice type="radio" name="layout" value="list" label="List" icon={List} />
-          </div>
+          <LayoutSwitch />
           <Choice type="checkbox" label="Starred" defaultChecked />
           <Choice type="switch" label="Shuffle" icon={Shuffle} defaultChecked />
         </div>
@@ -95,11 +93,10 @@ function DeckCards() {
         {decks.map(deck => {
           const { name, count, icon: Icon, color } = deck
           return (
-            <button key={name} type="button" className={styles.deck} aria-haspopup="dialog" onClick={() => setPreview(deck)}>
-              <span><span style={{ background: color }}><Icon size={22} strokeWidth={1.8} aria-hidden /></span></span>
+            <DeckCard key={name} icon={Icon} color={color} onClick={() => setPreview(deck)}>
               {name}
               <small>{count} cards</small>
-            </button>
+            </DeckCard>
           )
         })}
       </Stack>

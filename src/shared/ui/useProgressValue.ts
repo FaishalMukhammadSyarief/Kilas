@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 // Drive every visual readout from one frame, while exposing the real target to assistive tech.
-export function useProgressValue(target: number, initial = target) {
-  const [current, setCurrent] = useState(initial)
-  const last = useRef(initial)
+export function useProgressValue(target: number, initial = target, durationMs = 220) {
+  const [current, setCurrent] = useState(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? target : initial,
+  )
+  const last = useRef(current)
   useEffect(() => {
     const from = last.current
     if (from === target) return
-    const duration = 220 * Number(getComputedStyle(document.documentElement).getPropertyValue('--motion-factor'))
+    const duration = durationMs * Number(getComputedStyle(document.documentElement).getPropertyValue('--motion-factor'))
     const start = performance.now()
     let frame: number
     function tick(now: number) {
@@ -18,6 +20,6 @@ export function useProgressValue(target: number, initial = target) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [target])
+  }, [target, durationMs])
   return current
 }

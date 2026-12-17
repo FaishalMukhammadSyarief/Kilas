@@ -1,33 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { CircleHelp, Menu, Monitor, Moon, Sun } from 'lucide-react'
-import { Dropdown, IconButton } from '../shared/ui/Controls'
+import { Menu } from 'lucide-react'
+import { IconButton } from '../shared/ui/Controls'
 import { Dialog } from '../shared/ui/Overlays'
 import { Sidebar } from './Sidebar'
 import type { FolderPreview } from './LibraryFolders'
 import styles from './App.module.css'
 
-const themes = { light: Sun, dark: Moon, system: Monitor }
-type Theme = keyof typeof themes
 type Mode = 'expanded' | 'dock'
 
-function ThemePicker() {
-  const [theme, setTheme] = useState<Theme>('system')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
-
+function Wordmark() {
   return (
-    <div className={styles.themes}>
-      <Dropdown compact icon={themes[theme]} aria-label="Theme" title={`Theme: ${theme}`}
-        value={theme} onChange={event => setTheme(event.target.value as Theme)}>
-        {Object.entries(themes).map(([name, Icon]) => (
-          <option key={name} value={name}>
-            <Icon size={17} aria-hidden />{name[0].toUpperCase() + name.slice(1)}
-          </option>
-        ))}
-      </Dropdown>
-    </div>
+    <span className={styles.brand} role="img" aria-label="Kilas">
+      k<span className={styles.letters}><span>ilas</span></span><span className={styles.period}>.</span>
+    </span>
   )
 }
 
@@ -43,15 +29,50 @@ function readSidebarMode(): Mode {
   return 'expanded'
 }
 
-export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) {
+function PageContent() {
   const { pathname } = useLocation()
-  const [mode, setMode] = useState<Mode>(readSidebarMode)
-  const [drawer, setDrawer] = useState(false)
-  const [help, setHelp] = useState(false)
-  const header = useRef<HTMLElement>(null)
-  const rail = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+    const entrances: Animation[] = []
+    if (previousPath.current !== '/' && previousPath.current !== pathname) {
+      const content = main.current!
+      content.focus({ preventScroll: true })
+      const factor = Number(getComputedStyle(content).getPropertyValue('--motion-factor'))
+      if (factor) {
+        // Reveal sections in reading order, keeping collections together regardless of size.
+        const sections = content.querySelectorAll(
+          ':scope > * > :not([data-page-group]), [data-page-group] > :not([data-page-group])',
+        )
+        sections.forEach((section, index) => {
+          const frames = section.matches('ul, :has(ul)')
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]
+          entrances.push(section.animate(frames, {
+            duration: 400 * factor,
+            delay: Math.min(index, 4) * 70 * factor,
+            easing: 'cubic-bezier(.22,.7,.25,1)',
+            fill: 'backwards',
+          }))
+        })
+      }
+    }
+    previousPath.current = pathname
+    return () => entrances.forEach(animation => animation.cancel())
+  }, [pathname])
+
+  return (
+    <main id="main" ref={main} tabIndex={-1} className={styles.main}>
+      <Outlet />
+    </main>
+  )
+}
+
+export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) {
+  const [mode, setMode] = useState<Mode>(readSidebarMode)
+  const [drawer, setDrawer] = useState(false)
 
   function changeMode(next: Mode) {
     setMode(next)
@@ -63,38 +84,6 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   }
 
   const docked = mode === 'dock'
-
-  useLayoutEffect(() => {
-    // Older browsers need the same inset as the CSS scroll timeline.
-    if (CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px')) return
-
-    const panel = rail.current!
-    const bar = header.current!
-    let lastOffset = -1
-
-    function syncHeight() {
-      const offset = Math.max(0, Math.min(bar.offsetHeight, bar.getBoundingClientRect().bottom))
-      if (offset === lastOffset) return
-      lastOffset = offset
-      panel.style.setProperty('--visible-header', `${offset}px`)
-    }
-
-    syncHeight()
-    window.addEventListener('scroll', syncHeight, { passive: true })
-    window.addEventListener('resize', syncHeight)
-    return () => {
-      window.removeEventListener('scroll', syncHeight)
-      window.removeEventListener('resize', syncHeight)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (previousPath.current !== '/' && previousPath.current !== pathname) {
-      main.current?.focus({ preventScroll: true })
-    }
-    previousPath.current = pathname
-    window.scrollTo(0, 0)
-  }, [pathname])
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 767px)')
@@ -110,38 +99,26 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   return (
     <div className={styles.workspace} data-mode={mode}>
       <a className={styles.skip} href="#main">Skip to content</a>
-      <header ref={header} className={styles.header}>
-        <div className={styles.mobile}>
-          <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawer(true)} />
-        </div>
-        <span className={styles.brand}>kilas<span>.</span></span>
-        <ThemePicker />
-        <IconButton label="About Kilas" icon={CircleHelp} onClick={() => setHelp(true)} />
-      </header>
       <div className={styles.layout}>
-        <div ref={rail} className={styles.rail}>
-          <aside className={styles.sidebar}>
-            <Sidebar
-              key={pathname}
-              folderPreview={folderPreview}
-              docked={docked}
-              onToggle={() => changeMode(docked ? 'expanded' : 'dock')}
-            />
-          </aside>
+        <aside className={styles.sidebar}>
+          <div className={styles.identity}><Wordmark /></div>
+          <Sidebar
+            folderPreview={folderPreview}
+            docked={docked}
+            onToggle={() => changeMode(docked ? 'expanded' : 'dock')}
+          />
+        </aside>
+        <div className={styles.mobile}>
+          <IconButton label="Open navigation" icon={Menu} aria-haspopup="dialog" aria-expanded={drawer}
+            onClick={() => setDrawer(true)} />
         </div>
-        <main id="main" ref={main} tabIndex={-1} className={styles.main}>
-          <Outlet />
-        </main>
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <PageContent />
+        </Suspense>
       </div>
       {drawer && (
-        <Dialog drawer title="Workspace" onClose={() => setDrawer(false)}>
-          <Sidebar folderPreview={folderPreview} onNavigate={() => setDrawer(false)} />
-        </Dialog>
-      )}
-      {help && (
-        <Dialog title="About Kilas" onClose={() => setHelp(false)}>
-          <p>Knowledge through Interactive Learning and Active Study.</p>
-          <p>Use the sidebar to move between workspaces. Choose a light, dark, or system theme in the header.</p>
+        <Dialog drawer title={<Wordmark />} onClose={() => setDrawer(false)}>
+          {close => <Sidebar folderPreview={folderPreview} onNavigate={close} />}
         </Dialog>
       )}
     </div>

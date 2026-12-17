@@ -1,0 +1,19 @@
+.form, .folder { display: grid; gap: var(--space-5); min-width: 0; }
+.folder { gap: var(--space-2); font: var(--type-label); }
+.folder select { min-width: 0; width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.actions { justify-content: end; }
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 40px);
+  gap: var(--space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.picker legend { margin-bottom: var(--space-3); padding: 0; font: var(--type-label); }
+.picker label { position: relative; cursor: pointer; border-radius: var(--radius-control); }
+.picker label:hover { box-shadow: var(--shadow-lift); }
+.picker label:has(:checked) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.picker label:has(:focus-visible) { box-shadow: 0 0 0 6px var(--color-focus); }
+.picker input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; z-index: 1; }

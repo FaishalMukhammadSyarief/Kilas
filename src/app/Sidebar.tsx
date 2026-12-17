@@ -1,9 +1,5 @@
-import { useState } from 'react'
-import { NavLink, useMatch } from 'react-router'
-import {
-  Archive, ChevronDown, ChevronsLeft, FlaskConical, House, Layers, Star,
-  Library, Settings, type LucideIcon,
-} from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router'
+import { Archive, Bookmark, ChevronsLeft, FlaskConical, House, Library, Settings } from 'lucide-react'
 import { IconButton } from '../shared/ui/Controls'
 import { Tooltip } from '../shared/ui/Overlays'
 import { LibraryFolders, type FolderPreview } from './LibraryFolders'
@@ -16,68 +12,79 @@ type SidebarProps = {
   onNavigate?: () => void
 }
 
-export function Sidebar({ docked = false, onToggle, onNavigate, folderPreview }: SidebarProps) {
-  const inLibrary = !!useMatch('/library/*')
-  const [open, setOpen] = useState(inLibrary)
+const workspaceLinks = [
+  { to: '/today', label: 'Today', icon: House },
+  { to: '/library', label: 'Library', icon: Library },
+  ...(import.meta.env.DEV ? [{ to: '/design-lab', label: 'Design Lab', icon: FlaskConical }] : []),
+]
 
-  const showSections = open && !docked
+const collectionLinks = [
+  { to: '/library/bookmarks', label: 'Bookmarks', icon: Bookmark },
+  { to: '/library/archive', label: 'Archive', icon: Archive },
+]
 
-  function link(to: string, label: string, Icon: LucideIcon) {
-    return (
-      <Tooltip text={docked ? label : ''}>
-        <NavLink className={styles.link} to={to} onClick={onNavigate} aria-label={label}>
-          <Icon size={20} strokeWidth={1.8} aria-hidden />
-          <span className={styles.label}>{label}</span>
-        </NavLink>
-      </Tooltip>
-    )
-  }
+function NavGroup({ items, docked, onNavigate }: Pick<SidebarProps, 'docked' | 'onNavigate'> & {
+  items: typeof workspaceLinks
+}) {
+  const { pathname } = useLocation()
+  const location = pathname.startsWith('/deck/') ? '/library' : pathname.toLowerCase().replace(/\/$/, '')
+  const index = items.findIndex(item => item.to === location)
 
   return (
+    <div className={styles.destinations}>
+      {items.map(({ to, label, icon: Icon }) => (
+        <Tooltip key={to} text={docked ? label : ''}>
+          <Link className={styles.link} to={to} onClick={onNavigate} aria-label={label}
+              aria-current={to === location ? 'page' : undefined}>
+            <Icon size={20} strokeWidth={1.8} aria-hidden />
+            <span className={styles.label}>{label}</span>
+          </Link>
+        </Tooltip>
+      ))}
+      {/* A clipped copy keeps the icon and label legible throughout the slide. */}
+      <div className={styles.selection} aria-hidden hidden={index < 0}
+        style={{ '--row': Math.max(0, index) } as React.CSSProperties}>
+        {items.map(({ to, label, icon: Icon }) => (
+          <span className={styles.link} key={to}>
+            <Icon size={20} strokeWidth={1.8} />
+            <span className={styles.label}>{label}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Sidebar({ docked = false, onToggle, onNavigate, folderPreview }: SidebarProps) {
+  return (
     <nav className={styles.nav} aria-label="Workspace">
-      {onToggle && (
-        <div className={styles.navHeading}>
-          <IconButton
-            icon={ChevronsLeft}
-            aria-expanded={!docked}
-            label={docked ? 'Expand sidebar' : 'Dock sidebar'}
-            onClick={onToggle}
-          />
-          <span className={styles.label} aria-hidden={docked}>Workspace</span>
+      <div className={styles.upper}>
+        <div className={styles.island}>
+          {onToggle && (
+            <div className={styles.navHeading}>
+              <IconButton
+                icon={ChevronsLeft}
+                aria-expanded={!docked}
+                label={docked ? 'Expand sidebar' : 'Dock sidebar'}
+                onClick={onToggle}
+              />
+              <span className={styles.label} aria-hidden={docked}>Workspace</span>
+            </div>
+          )}
+          <NavGroup items={workspaceLinks} docked={docked} onNavigate={onNavigate} />
         </div>
-      )}
-      {link('/today', 'Today', House)}
-      <div className={styles.library}>
-        {link('/library', 'Library', Library)}
-        <button
-          className={styles.label}
-          inert={docked}
-          aria-label="Library sections"
-          aria-expanded={showSections}
-          onClick={() => setOpen(!open)}
-        >
-          <ChevronDown size={16} aria-hidden />
-        </button>
-      </div>
-      <div className={styles.submenu} inert={!showSections}>
-        <div className={styles.submenuClip}>
-          <div className={styles.children}>
-            <NavLink to="/library" end onClick={onNavigate}>
-              <Layers size={16} color="var(--color-accent)" aria-hidden /> All decks
-            </NavLink>
-            <NavLink to="/library/bookmarks" onClick={onNavigate}>
-              <Star size={16} color="var(--color-muted)" aria-hidden /> Bookmarks
-            </NavLink>
-            {import.meta.env.DEV && folderPreview && <LibraryFolders {...folderPreview} onNavigate={onNavigate} />}
-            <NavLink to="/library/archive" onClick={onNavigate} className={styles.archive}>
-              <Archive size={16} color="var(--color-muted)" aria-hidden /> Archive
-            </NavLink>
-          </div>
+        <div className={styles.collection}>
+          <NavGroup items={collectionLinks} docked={docked} onNavigate={onNavigate} />
+          {folderPreview && <LibraryFolders {...folderPreview} docked={docked} onNavigate={onNavigate} />}
         </div>
       </div>
-      {import.meta.env.DEV && link('/design-lab', 'Design Lab', FlaskConical)}
       <div className={styles.bottom}>
-        {link('/settings', 'Settings', Settings)}
+        <Tooltip text={docked ? 'Settings' : ''}>
+          <NavLink className={styles.link} to="/settings" onClick={onNavigate} aria-label="Settings">
+            <Settings size={20} strokeWidth={1.8} aria-hidden />
+            <span className={styles.label}>Settings</span>
+          </NavLink>
+        </Tooltip>
       </div>
     </nav>
   )

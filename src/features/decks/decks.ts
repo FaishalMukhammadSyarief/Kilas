@@ -1,0 +1,29 @@
+import type { DeckRecord } from '../../data/model'
+import { Atom, BookOpen, Brain, Globe2, Languages, Leaf, Music, Palette, Waves, Zap } from 'lucide-react'
+
+export const artwork = {
+  Electric: { icon: Zap, color: 'var(--color-highlight)' },
+  Leaf: { icon: Leaf, color: '#a1c7ac' },
+  Language: { icon: Languages, color: '#f3a489' },
+  Globe: { icon: Globe2, color: '#a5c9dd' },
+  Science: { icon: Atom, color: '#bcb5de' },
+  Music: { icon: Music, color: '#efbf91' },
+  Mind: { icon: Brain, color: '#edb7b4' },
+  Art: { icon: Palette, color: '#a5cfc4' },
+  Book: { icon: BookOpen, color: '#e9ce8b' },
+  Ocean: { icon: Waves, color: '#a5c9dd' },
+}
+
+export type Deck = DeckRecord & { cards: number; due: number; mastered: number }
+
+export function countLabel(n: number, unit: string) {
+  return n + ' ' + unit + (n === 1 ? '' : 's')
+}
+
+export function byRecent(a: Deck, b: Deck) {
+  return (b.lastStudied ?? 0) - (a.lastStudied ?? 0)
+}
+
+export function mastery(deck: Deck) {
+  return deck.cards ? Math.round(100 * deck.mastered / deck.cards) : 0
+}

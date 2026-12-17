@@ -13,7 +13,7 @@
   margin: var(--space-4);
   height: calc(100dvh - var(--space-8));
   width: min(300px, 100% - var(--space-8));
-  background: var(--color-sidebar);
+  background: var(--color-background);
 }
 @media (prefers-reduced-motion: no-preference) {
   .dialog, .drawer {
@@ -47,6 +47,7 @@
   gap: var(--space-5);
   min-height: 100%;
 }
+.drawer .content { height: 100%; gap: var(--space-3); }
 .heading {
   display: flex;
   align-items: center;
@@ -62,6 +63,9 @@
 .heading button:hover { background: var(--color-hover); }
 .anchor { display: inline-flex; }
 .tip {
+  max-width: min(200px, 100vw - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   position: fixed;
   z-index: 5;
   transform: translateX(-50%);

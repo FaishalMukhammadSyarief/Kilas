@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Folder, Plus } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { Button, Dropdown, IconButton, Input } from '../shared/ui/Controls'
-import { Dialog } from '../shared/ui/Overlays'
+import { Dialog, Tooltip } from '../shared/ui/Overlays'
+import type { Folder as FolderRecord } from '../data/model'
 import styles from './App.module.css'
 
 const colors = {
@@ -12,45 +13,53 @@ const colors = {
   Vermilion: 'var(--color-accent)',
 }
 
-export type SampleFolder = { id: string; name: string; color: keyof typeof colors }
-
 export type FolderPreview = {
-  folders: SampleFolder[]
-  onAdd: (folder: SampleFolder) => void
+  folders: FolderRecord[]
+  onAdd: (folder: FolderRecord) => Promise<boolean>
 }
 
-export function LibraryFolders({ folders, onAdd, onNavigate }: FolderPreview & { onNavigate?: () => void }) {
+export function LibraryFolders({ folders, onAdd, docked, onNavigate }: FolderPreview & {
+  docked: boolean
+  onNavigate?: () => void
+}) {
   const [adding, setAdding] = useState(false)
   return (
-    <>
+    <div className={styles.folders}>
       <div className={styles.folderHeading}>
-        Folders
-        <IconButton icon={Plus} label="Add sample folder" onClick={() => setAdding(true)} />
+        <span className={styles.label}>Folders</span>
+        <IconButton icon={Plus} label="Add folder" onClick={() => setAdding(true)} />
       </div>
-      {folders.map(({ id, name, color }) => (
-        <NavLink key={id} to={`/library/folders/${id}`} onClick={onNavigate}>
-          <Folder size={16} color={colors[color]} aria-hidden /> {name}
-        </NavLink>
-      ))}
+      {folders.length > 0 && (
+        <div className={styles.folderList}>
+          {folders.map(({ id, name, color }) => (
+            <Tooltip key={id} text={docked ? name : ''}>
+              <NavLink className={styles.link} to={`/library/folders/${id}`} onClick={onNavigate} aria-label={name}>
+                <Folder size={18} color={colors[color]} aria-hidden />
+                <span className={styles.label}>{name}</span>
+              </NavLink>
+            </Tooltip>
+          ))}
+        </div>
+      )}
       {adding && (
-        <Dialog title="Add sample folder" onClose={() => setAdding(false)}>
-          {close => <FolderForm onAdd={folder => {
-            onAdd(folder)
-            close()
-          }} />}
+        <Dialog title="New folder" onClose={() => setAdding(false)}>
+          {close => <FolderForm onAdd={onAdd} close={close} />}
         </Dialog>
       )}
-    </>
+    </div>
   )
 }
 
-function FolderForm({ onAdd }: Pick<FolderPreview, 'onAdd'>) {
-  const [color, setColor] = useState<SampleFolder['color']>('Amber')
+function FolderForm({ onAdd, close }: Pick<FolderPreview, 'onAdd'> & { close: () => void }) {
+  const [failed, setFailed] = useState(false)
+  const [color, setColor] = useState<FolderRecord['color']>('Amber')
   const [name, setName] = useState('')
   return (
-    <form className={styles.folderForm} onSubmit={event => {
+    <form className={styles.folderForm} onSubmit={async event => {
       event.preventDefault()
-      if (name.trim()) onAdd({ id: crypto.randomUUID(), name: name.trim(), color })
+      if (!name.trim()) return
+      if (await onAdd({ id: crypto.randomUUID(), name: name.trim(), color })) close()
+      else setFailed(true)
     }}>
       <Input label="Folder name" required maxLength={60} value={name}
         onChange={event => setName(event.target.value)} />
@@ -58,13 +67,13 @@ function FolderForm({ onAdd }: Pick<FolderPreview, 'onAdd'>) {
         <label htmlFor="folder-color">Icon color</label>
         <Folder color={colors[color]} size={20} aria-hidden />
         <Dropdown id="folder-color" aria-label="Icon color" value={color}
-          onChange={event => setColor(event.target.value as SampleFolder['color'])}>
+          onChange={event => setColor(event.target.value as FolderRecord['color'])}>
           {Object.entries(colors).map(([name, tone]) => (
             <option key={name} value={name}><Folder size={16} color={tone} aria-hidden />{name}</option>
           ))}
         </Dropdown>
       </div>
-      <p>Sample folders reset on reload.</p>
+      {failed && <p role="alert">Could not save folder. Please try again.</p>}
       <Button type="submit" disabled={!name.trim()}>Add folder</Button>
     </form>
   )

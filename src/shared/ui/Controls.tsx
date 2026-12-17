@@ -1,4 +1,4 @@
-import { useId, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ArrowUpRight, Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { Tooltip } from './Overlays'
 import styles from './Controls.module.css'
@@ -20,11 +20,18 @@ export function Button({ size, arrow, children, variant = 'primary', className =
 
 type IconProps = Omit<ButtonProps, 'arrow'> & { icon: LucideIcon; label: string }
 
-export function IconButton({ icon: Icon, label, variant = 'ghost', className = '', ...props }: IconProps) {
+export function IconButton({ icon: Icon, label, variant = 'ghost', className = '', onClick, ...props }: IconProps) {
+  const [popping, setPopping] = useState(false)
+  const pressed = props['aria-pressed']
   return (
     <Tooltip text={label}>
-      <Button variant={variant} className={`${styles.icon} ${className}`} aria-label={label} {...props}>
-        <Icon size={props['aria-pressed'] === undefined ? 19 : 20} aria-hidden />
+      <Button variant={variant} className={`${styles.icon} ${className}`} aria-label={label} {...props}
+        onClick={event => {
+          if (pressed !== undefined) setPopping(pressed === false || pressed === 'false')
+          onClick?.(event)
+        }}>
+        <Icon size={pressed === undefined ? 19 : 20} aria-hidden data-pop={popping || undefined}
+          onAnimationEnd={() => setPopping(false)} />
       </Button>
     </Tooltip>
   )

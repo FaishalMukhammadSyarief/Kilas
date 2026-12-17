@@ -1,0 +1,77 @@
+@property --segment-position {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.segments {
+  --segment-gap: 2px;
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 3px;
+  gap: var(--segment-gap);
+  background: var(--color-background);
+  border: var(--border);
+  border-radius: var(--radius-control);
+}
+.segments::before {
+  content: '';
+  grid-area: 1 / 1;
+  background: var(--color-primary);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  transform: translateX(calc((100% + var(--segment-gap)) * var(--segment-position)))
+    scaleX(calc(1 + .05 * sin(var(--segment-position) * 180deg)));
+  transition: --segment-position var(--motion-slide);
+}
+.segments:has(label:last-child input:checked)::before {
+  --segment-position: 1;
+}
+.segments label:first-child { grid-area: 1 / 1; }
+.segments label:last-child { grid-area: 1 / 2; }
+@container (max-width: 385px) {
+  .segments:not([data-compact]) { flex: 1 0 100%; }
+}
+.segments[data-compact] label { min-width: 36px; padding: 4px 8px; }
+.deck {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  transition: translate var(--motion-panel), box-shadow var(--motion-panel), border-color var(--motion-fast);
+}
+.deck:is(:hover, :focus-visible) {
+  border-color: var(--color-control-border);
+  box-shadow: var(--shadow-lift);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck:is(:hover, :focus-visible):not(:active) { translate: 0 -2px; }
+}
+.tile { position: relative; isolation: isolate; }
+.tile::before, .tile::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-vermilion);
+  transition: rotate var(--motion-spring), translate var(--motion-spring);
+}
+.tile::before { background: var(--color-highlight); }
+.tile, .tile > span {
+  transition: translate var(--motion-spring);
+  display: grid;
+  place-items: center;
+  color: var(--color-petrol);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck:is(:hover, :focus-visible):not(:active) .tile::before { rotate: -10deg; translate: -3px 2px; }
+  .deck:is(:hover, :focus-visible):not(:active) .tile::after { rotate: 9deg; translate: 3px 2px; }
+  .deck:is(:hover, :focus-visible):not(:active) .tile > span { translate: 0 -2px; }
+}
+.deck small { font: var(--type-small); color: var(--color-muted); }
