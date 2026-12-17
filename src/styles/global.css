@@ -35,4 +35,4 @@ svg { flex-shrink: 0; }
   padding: var(--page-padding);
   text-align: center;
 }
-.startup button { text-decoration: underline; }
+.startup > button { text-decoration: underline; }

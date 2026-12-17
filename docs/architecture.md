@@ -13,16 +13,20 @@ Kilas is a local-first React, TypeScript and Vite SPA. React Router places Today
 
 ## Integrity and session lifecycle
 
-Version 2 assigns revision tokens to existing decks, cards, preferences and sessions. It keeps legacy IDs and distinguishes colliding folder and deck names with numeric suffixes. Invalid pending entries are removed during the upgrade. Dexie runs the upgrade in one version-change transaction. Failed upgrades roll back.
+Version 2 assigns revision tokens to existing decks, cards, preferences and sessions. It keeps legacy IDs and distinguishes colliding folder and deck names with numeric suffixes. The upgrade keeps valid queue entries in order and removes duplicates and missing references from mixed queues. Unusable rows, including orphaned cards and sessions without a usable queue, remain available for raw recovery. Dexie runs the upgrade in one version-change transaction. Failed upgrades roll back.
 
 Writes in `records.ts` validate the current row and references in the same transaction as the mutation. Conflicting edits require a fresh record. Archiving removes pending questions. Undo is offered only for reversible deck changes and checks the new revision before reverting.
 
-A session scope is a mode and optional deck. Only daily review has no deck. Each new run gets a UUID. A nonempty queue resumes with the same ID. An accepted final answer leaves an empty queue for the completed result. An invalidated queue with no remaining questions is removed without recording completion.
+A session scope is a mode and optional deck. Only daily review has no deck. Each new run gets a UUID. A nonempty queue resumes with the same ID. The player shows completion only for a valid session with an empty queue and positive completion count. Missing, malformed and ineligible sessions are unavailable. `queues.ts` checks scope, parent decks, card membership and saved status. Live review also checks due dates against the local day. An invalidated queue with no remaining questions is removed without recording completion.
 
-Resuming a review appends newly due cards after pending ones. Practice leaves the schedule and history untouched. Rating compares the session revision and question with the stored run. Rejection returns a reason and writes nothing. An edit rotates affected session revisions. A completed scheduled card leaves overlapping review queues. Each transaction uses one local calendar snapshot.
+Resuming a review appends newly due cards after pending ones. Practice leaves the schedule and history untouched. Rating checks the revision, counters and entire queue against the stored run and its current card and deck records. Rejection returns a reason and writes nothing. An edit rotates affected session revisions. A completed scheduled card leaves overlapping review queues. Each transaction uses one local calendar snapshot.
 
 ## Transfer and restore
 
 The `kilas-decks-v1` collection format imports decks with fresh IDs. It omits session history and preferences.
 
-Full backups use `kilas-backup-v1` with schema 2 and all six tables. Restore validates fields, IDs, references, queues and active scopes before preview and again at confirmation. A separate `kilas-recovery` database commits a safety copy first. A single read-write transaction compares the live tables with the preview, clears and replaces them, or rolls back in full. After success only the latest safety copy is retained. No network storage is involved.
+Full backups use `kilas-backup-v1` with schema 2 and all six tables. Restore validates fields, IDs, references, queues and active scopes before preview and again at confirmation. A separate `kilas-recovery` database commits a safety copy first. A single read-write transaction compares the live tables with the preview, clears and replaces them, or rolls back in full. After success only the latest safety copy is retained. Restore keeps record IDs and business fields but assigns fresh revision tokens inside the transaction. Existing tabs cannot replay stale edits, Undo or ratings, even after restoring an identical backup.
+
+The safety store takes a raw snapshot of all six local tables regardless of validation. A valid copy can be downloaded as a full backup. Invalid copies use `kilas-recovery-v1` for manual recovery only. The startup error view exposes the same controls when the collection cannot render. A failed safety write stops replacement.
+
+Card drafts use per-tab session storage, keyed by deck and optional card ID. New cards require the deck revision from the editor or an explicit choice to use the latest deck. Existing cards require the original card revision. A synchronous submission lock covers keyboard and button saves.

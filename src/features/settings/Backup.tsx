@@ -1,18 +1,23 @@
 import { useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Download, History, Upload } from 'lucide-react'
-import { fullBackup, parseBackup, recoveryCopy, restoreBackup, type Backup } from '../../data/backup'
+import {
+  parseBackup, rawSnapshot, recoveryCopy, recoveryFile, restoreBackup,
+  type Backup, type RecoverySnapshot,
+} from '../../data/backup'
 import { Button, Feedback } from '../../shared/ui/Controls'
 import { Dialog } from '../../shared/ui/Overlays'
-import { useCollection } from '../decks/collection'
+import type { Notice } from '../../shared/ui/Toast'
 import { downloadJson } from './download'
 import styles from './Settings.module.css'
 
-export function BackupSettings() {
-  const { notify } = useCollection()
-  const safety = useLiveQuery(() => recoveryCopy().catch(() => undefined))
+export function BackupSettings({ notify }: { notify: (notice: Notice) => void }) {
+  const safety = useLiveQuery(async () => {
+    const copy = await recoveryCopy().catch(() => undefined)
+    return copy && recoveryFile(copy)
+  })
   const input = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<{ next: Backup; before: Backup }>()
+  const [preview, setPreview] = useState<{ next: Backup; before: RecoverySnapshot; invalid: boolean }>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -21,8 +26,8 @@ export function BackupSettings() {
     setFailed(false)
     try {
       const next = parseBackup(await file.text())
-      const before = await fullBackup()
-      setPreview({ next, before })
+      const before = await rawSnapshot()
+      setPreview({ next, before, invalid: recoveryFile(before).format !== 'kilas-backup-v1' })
     } catch {
       notify({ message: 'Cannot restore. Check the full Kilas backup file and local storage.', tone: 'error' })
     } finally {
@@ -37,13 +42,19 @@ export function BackupSettings() {
         <h2>Full backup</h2>
         <p>Save the entire collection, including sessions, daily activity and settings. Restore replaces all local data.</p>
         {safety && <button className={styles.recovery} onClick={() => downloadJson(safety, 'kilas-recovery')}>
-          Download pre-restore copy
+          {safety.format === 'kilas-backup-v1' ? 'Download pre-restore copy' : 'Download raw pre-restore data'}
         </button>}
       </div>
       <div className={styles.transfer}>
         <Button variant="secondary" disabled={busy} onClick={async () => {
-          try { downloadJson(await fullBackup(), 'kilas-backup') }
-          catch { notify({ message: 'Could not create a full backup.', tone: 'error' }) }
+          try {
+            const file = recoveryFile(await rawSnapshot())
+            if (file.format === 'kilas-backup-v1') downloadJson(file, 'kilas-backup')
+            else {
+              downloadJson(file, 'kilas-raw-recovery')
+              notify({ tone: 'error', message: 'Invalid records found. Raw data exported for manual recovery only.' })
+            }
+          } catch { notify({ message: 'Could not create a full backup.', tone: 'error' }) }
         }}><Download size={16} />Back up</Button>
         <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Restore</Button>
         <input hidden ref={input} type="file" accept=".json,application/json" aria-label="Full backup file"
@@ -56,9 +67,13 @@ export function BackupSettings() {
       {preview && <Dialog title="Restore full backup?" canDismiss={() => !busy} onClose={() => setPreview(undefined)}>
         {close => <>
           <p>Backup from {new Date(preview.next.created).toLocaleString()}. This will replace your current collection and settings.</p>
+          {preview.invalid && <Feedback tone="warning">
+            Some local records are invalid. The safety copy will preserve the raw data for manual recovery.
+            It cannot be used as a full backup.
+          </Feedback>}
           <table className={styles.summary}>
             <thead><tr><th>Data</th><th>Current</th><th>Backup</th></tr></thead>
-            <tbody>{(['decks', 'cards', 'folders', 'sessions', 'history'] as const).map(key => (
+            <tbody>{(['decks', 'cards', 'folders', 'sessions', 'history', 'preferences'] as const).map(key => (
               <tr key={key}>
                 <th>{key === 'history' ? 'Activity days' : key}</th>
                 <td>{preview.before.tables[key].length}</td><td>{preview.next.tables[key].length}</td>

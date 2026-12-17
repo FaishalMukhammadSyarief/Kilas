@@ -89,9 +89,10 @@ export function StudyPlayer() {
     return () => window.removeEventListener('keydown', exit)
   }, [navigate, returnTo])
 
-  if (!session || (session.queue.length && (!card || !deck || deck.archived))) return (
+  const completed = session?.queue.length === 0 && done > 0
+  if (!session || (!completed && (!card || !deck || deck.archived))) return (
     <main className="startup">
-      <EmptyState scene="decks" title="No active session" description="Choose a deck to start learning.">
+      <EmptyState scene="decks" title="Session unavailable" description="Return to Today to open a current session.">
         <Link to="/today">Go to Today</Link>
       </EmptyState>
     </main>

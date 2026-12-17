@@ -10,6 +10,7 @@ import styles from './DeckPage.module.css'
 
 type Props = {
   deckId: string
+  deckRevision: string
   card?: Flashcard
   onClose: () => void
   onSaved: () => void
@@ -39,10 +40,11 @@ function readDraft(key: string): Draft | undefined {
   } catch { /* Storage may be blocked. The close guard still protects this tab. */ }
 }
 
-export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
+export function CardEditor({ deckId, deckRevision, card, onClose, onSaved }: Props) {
   const { save } = useCollection()
   const key = 'kilas.draft.' + deckId + '.' + (card ? 'edit.' + card.id : 'new')
   const [draft] = useState(() => readDraft(key))
+  const [origin, setOrigin] = useState(draft ? draft.revision ?? '' : card?.revision ?? deckRevision)
   const [front, setFront] = useState(draft?.front ?? card?.front ?? '')
   const [back, setBack] = useState(draft?.back ?? card?.back ?? '')
   const [batch, setBatch] = useState(draft?.batch ?? false)
@@ -55,7 +57,7 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
   const lock = useRef(false)
   const changed = front !== (card?.front ?? '') || back !== (card?.back ?? '')
   const dirty = changed || !!text
-  const conflict = !!card && !!draft && draft.revision !== card.revision
+  const conflict = origin !== (card?.revision ?? deckRevision)
   function clearDraft() {
     try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
   }
@@ -68,11 +70,11 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
     if (lock.current) return
     try {
       if (dirty) sessionStorage.setItem(key, JSON.stringify({
-        front, back, batch, text, revision: draft?.revision ?? card?.revision,
+        front, back, batch, text, revision: origin,
       }))
       else sessionStorage.removeItem(key)
     } catch { /* Fall back to the close and unload guards. */ }
-  }, [key, front, back, batch, text, dirty, draft, card])
+  }, [key, front, back, batch, text, dirty, origin])
   useEffect(() => {
     if (!dirty && !busy) return
     const protect = (event: BeforeUnloadEvent) => {
@@ -90,7 +92,7 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
         <form className={styles.form} onKeyDown={e => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault()
-            e.currentTarget.requestSubmit()
+            if (!e.repeat) e.currentTarget.requestSubmit()
           }
         }} onSubmit={async event => {
           event.preventDefault()
@@ -98,7 +100,7 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
           lock.current = true
           const more = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'more'
           setBusy(true)
-          const ok = await save(card ? editCard(card, pairs[0]) : addCards(deckId, pairs),
+          const ok = await save(card ? editCard(card, pairs[0]) : addCards(deckId, pairs, origin),
             more ? undefined : { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' })
           setFailed(!ok)
           if (!ok) {
@@ -124,7 +126,11 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
           if (otherDraft && !more) setBatch(!batch)
           else requestAnimationFrame(() => question.current?.focus())
         }}>
-          {conflict && <Feedback tone="error">The card changed. Copy your draft before discarding it and reopening the latest card.</Feedback>}
+          {conflict && !card && <>
+            <Feedback tone="warning">This deck changed. Check the current deck before adding your draft.</Feedback>
+            <Button size="small" variant="secondary" disabled={busy} onClick={() => setOrigin(deckRevision)}>Use current deck</Button>
+          </>}
+          {conflict && card && <Feedback tone="error">The card changed. Copy your draft before discarding it and reopening the latest card.</Feedback>}
           {draft && !conflict && !saved && <p role="status">Unsaved draft recovered.</p>}
           {!card && <div className={styles.tabs}>
             <Button disabled={busy} size="small" variant={batch ? 'ghost' : 'primary'} aria-pressed={!batch} onClick={() => setBatch(false)}>One card</Button>

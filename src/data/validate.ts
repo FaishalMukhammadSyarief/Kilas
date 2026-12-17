@@ -4,6 +4,10 @@ export function check(value: unknown, message = 'Invalid data.'): asserts value 
   if (!value) throw new Error(message)
 }
 
+export function checkCount(value: number) {
+  check(Number.isSafeInteger(value) && value >= 0)
+}
+
 export function identifier(id: string) {
   check(typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id))
 }

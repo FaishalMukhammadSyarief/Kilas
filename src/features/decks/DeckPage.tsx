@@ -122,7 +122,7 @@ export function DeckPage() {
           </EmptyState>
         </section>
       )}
-      {editor && <CardEditor key={deck.id} card={editor === 'new' ? undefined : editor} deckId={deck.id}
+      {editor && <CardEditor key={deck.id} card={editor === 'new' ? undefined : editor} deckId={deck.id} deckRevision={deck.revision}
         onSaved={reset} onClose={() => setEditor(undefined)} />}
       {removing && <Dialog title="Delete this card?" canDismiss={() => !deleting} onClose={() => {
         setRemoving(undefined)

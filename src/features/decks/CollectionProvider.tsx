@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { addFolder, toggleDeck } from '../../data/records'
 import type { DeckRecord } from '../../data/model'
 import { readCollection } from '../../data/database'
+import { BackupSettings } from '../settings/Backup'
 import { begin } from '../../data/sessions'
 import { dayKey } from '../../engine/review'
 import { Toast, type Notice } from '../../shared/ui/Toast'
@@ -35,9 +36,11 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
 
   if (data === undefined) return <main className="startup" role="status">Opening Kilas…</main>
   if (!data) return (
-    <main className="startup" role="alert">
-      <h1>Storage unavailable</h1>
-      <p>Allow browser storage for this site, then reload to open your collection.</p>
+    <main className="startup">
+      <h1>Collection unavailable</h1>
+      <p role="alert">Check browser storage or restore a valid full backup. Back up first to keep a separate copy.</p>
+      <BackupSettings notify={notify} />
+      {notice && <p role="status">{notice.message}</p>}
       <button onClick={() => location.reload()}>Try again</button>
     </main>
   )

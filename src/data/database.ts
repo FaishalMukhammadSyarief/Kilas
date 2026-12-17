@@ -2,7 +2,8 @@ import Dexie, { type Table } from 'dexie'
 import { dayKey } from '../engine/review.ts'
 import type { DeckRecord, Flashcard, Folder, Preferences, Session } from './model'
 import { starter } from './starter.ts'
-import { availableName } from './validate.ts'
+import { eligible, sessionState, validScope } from './queues.ts'
+import { availableName, checkCount, validateDeck, validateFolder, validatePair, validatePreferences } from './validate.ts'
 
 const db = new Dexie('kilas') as Dexie & {
   decks: Table<DeckRecord, string>
@@ -29,20 +30,18 @@ db.version(2).stores({ sessions: 'id, updated, deckId' }).upgrade(async tx => {
   for (const table of ['folders', 'decks']) {
     const names = new Set<string>()
     await tx.table(table).toCollection().modify(record => {
-      record.name = availableName(record.name, names)
+      if (typeof record.name === 'string') record.name = availableName(record.name, names)
     })
   }
-  const archived = new Set((await tx.table('decks').toArray()).filter(d => d.archived).map(d => d.id))
+  const decks = new Map<string, DeckRecord>((await tx.table('decks').toArray()).map(d => [d.id, d]))
   const cards = new Map<string, Flashcard>((await tx.table('cards').toArray()).map(c => [c.id, c]))
   for (const session of await tx.table<Session>('sessions').toArray()) {
-    if (!session.queue.length) continue
-    const queue = [...new Set(session.queue)].filter(id => {
-      const card = cards.get(id)
-      return card && !archived.has(card.deckId) && (!session.deckId || card.deckId === session.deckId)
-        && (session.mode !== 'marked' || card.bookmarked)
-    })
-    if (queue.length) await tx.table('sessions').update(session.id, { queue })
-    else await tx.table('sessions').delete(session.id)
+    // Keep unusable legacy rows for recovery. Only resume a scope with a real parent.
+    if (!Array.isArray(session.queue) || !session.queue.length || !validScope(session, decks)) continue
+    const queue = [...new Set(session.queue)].filter(id => eligible(session, cards.get(id), decks))
+    if (queue.length && queue.length !== session.queue.length) {
+      await tx.table('sessions').update(session.id, { queue })
+    }
   }
 })
 
@@ -65,6 +64,13 @@ export async function readCollection(today: string) {
       db.history.where('day').between(days[0], today, true, true).toArray(), db.preferences.get('settings'),
     ])
     if (!preferences) throw new Error('Missing settings')
+    validatePreferences(preferences)
+    history.forEach(row => checkCount(row.count))
+    folders.forEach(validateFolder)
+    decks.forEach(validateDeck)
+    cards.forEach(validatePair)
+    const byDeck = new Map(decks.map(d => [d.id, d]))
+    const byCard = new Map(cards.map(c => [c.id, c]))
     const totals = new Map(decks.map(deck => [deck.id, { cards: 0, due: 0, mastered: 0 }]))
     for (const card of cards) {
       const total = totals.get(card.deckId)
@@ -75,7 +81,8 @@ export async function readCollection(today: string) {
     }
     return {
       decks: decks.map(deck => ({ ...deck, ...totals.get(deck.id)! })),
-      cards, folders, sessions, preferences, today,
+      cards, folders, preferences, today,
+      sessions: sessions.filter(s => sessionState(s, byDeck, byCard, today) !== 'unavailable'),
       week: days.map(day => history.find(h => h.day === day)?.count ?? 0),
     }
   })

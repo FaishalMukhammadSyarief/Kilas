@@ -82,10 +82,10 @@ export function deleteCard(original: Flashcard) {
   })
 }
 
-export function addCards(deckId: string, pairs: Pair[]) {
+export function addCards(deckId: string, pairs: Pair[], revision: string) {
   return db.transaction('rw', db.cards, db.decks, async () => {
     const deck = await db.decks.get(deckId)
-    check(deck && !deck.archived && pairs.length)
+    check(deck && revision && deck.revision === revision && !deck.archived && pairs.length)
     const now = new Date()
     const due = dayKey(0, now)
     await db.cards.bulkAdd(pairs.map((pair, index) => {

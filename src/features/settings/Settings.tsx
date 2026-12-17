@@ -15,7 +15,7 @@ const themes = { light: Sun, dark: Moon, system: Monitor }
 
 export function Settings() {
   const [about, setAbout] = useState(false)
-  const { preferences, save } = useCollection()
+  const { preferences, save, notify } = useCollection()
   const update = (changes: Partial<Omit<Preferences, 'id' | 'revision'>>) => save(changePreferences(preferences, changes))
   return (
     <div className={page.page}>
@@ -49,7 +49,7 @@ export function Settings() {
           </Dropdown>
         </div>
         <Transfer />
-        <BackupSettings />
+        <BackupSettings notify={notify} />
         <div className={styles.row}>
           <span className={styles.icon}><CircleHelp size={22} /></span>
           <div><h2>About Kilas</h2><p>Knowledge through Interactive Learning and Active Study</p></div>
