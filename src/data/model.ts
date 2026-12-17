@@ -1,8 +1,12 @@
-export type Folder = { id: string; name: string; color: 'Amber' | 'Blue' | 'Green' | 'Vermilion' }
+export const colors = ['Amber', 'Blue', 'Green', 'Vermilion'] as const
+export const icons = ['Electric', 'Leaf', 'Language', 'Globe', 'Science', 'Music', 'Mind', 'Art', 'Book', 'Ocean'] as const
+export const goals = [5, 10, 15, 20, 30, 50, 100] as const
+export type Folder = { id: string; name: string; color: typeof colors[number] }
 export type DeckRecord = {
   id: string
+  revision: string
   name: string
-  art: 'Electric' | 'Leaf' | 'Language' | 'Globe' | 'Science' | 'Music' | 'Mind' | 'Art' | 'Book' | 'Ocean'
+  art: typeof icons[number]
   folder: string
   bookmarked: boolean
   archived: boolean
@@ -12,6 +16,7 @@ export type DeckRecord = {
 
 export type Flashcard = {
   id: string
+  revision: string
   deckId: string
   front: string
   back: string
@@ -24,6 +29,7 @@ export type Flashcard = {
 export type Mode = 'review' | 'practice' | 'marked'
 export type Session = {
   id: string
+  revision: string
   deckId?: string
   mode: Mode
   queue: string[]
@@ -34,6 +40,7 @@ export type Session = {
 
 export type Preferences = {
   id: 'settings'
+  revision: string
   goal: number
   direction: 'vertical' | 'horizontal'
   theme: 'light' | 'dark' | 'system'

@@ -7,14 +7,16 @@ type DialogProps = {
   children: ReactNode | ((close: () => void) => ReactNode)
   onClose: () => void
   drawer?: boolean
+  canDismiss?: () => boolean
 }
 
 // Mount only while open. The browser manages inert content and focus restoration.
-export function Dialog({ title, children, onClose, drawer }: DialogProps) {
+export function Dialog({ title, children, onClose, drawer, canDismiss }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [closing, setClosing] = useState(false)
   const close = () => setClosing(true)
+  const dismiss = () => { if (!canDismiss || canDismiss()) close() }
 
   useLayoutEffect(() => {
     const dialog = ref.current!
@@ -46,16 +48,16 @@ export function Dialog({ title, children, onClose, drawer }: DialogProps) {
       }}
       onCancel={event => {
         event.preventDefault()
-        close()
+        dismiss()
       }}
       onClick={event => {
-        if (event.target === event.currentTarget) close()
+        if (event.target === event.currentTarget) dismiss()
       }}
     >
       <div className={styles.content} inert={closing}>
         <div className={styles.heading}>
           <h2 id={heading}>{title}</h2>
-          <button type="button" aria-label="Close" onClick={close}><X size={20} /></button>
+          <button type="button" aria-label="Close" onClick={dismiss}><X size={20} /></button>
         </div>
         {typeof children === 'function' ? children(close) : children}
       </div>

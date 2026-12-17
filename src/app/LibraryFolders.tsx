@@ -1,3 +1,4 @@
+import { nameKey } from '../data/validate'
 import { useState } from 'react'
 import { Folder, Plus } from 'lucide-react'
 import { NavLink } from 'react-router'
@@ -43,25 +44,28 @@ export function LibraryFolders({ folders, onAdd, docked, onNavigate }: FolderPre
       )}
       {adding && (
         <Dialog title="New folder" onClose={() => setAdding(false)}>
-          {close => <FolderForm onAdd={onAdd} close={close} />}
+          {close => <FolderForm onAdd={onAdd} close={close} folders={folders} />}
         </Dialog>
       )}
     </div>
   )
 }
 
-function FolderForm({ onAdd, close }: Pick<FolderPreview, 'onAdd'> & { close: () => void }) {
+function FolderForm({ onAdd, close, folders }: FolderPreview & { close: () => void }) {
   const [failed, setFailed] = useState(false)
   const [color, setColor] = useState<FolderRecord['color']>('Amber')
   const [name, setName] = useState('')
+  const duplicate = folders.some(f => nameKey(f.name) === nameKey(name))
+  const [busy, setBusy] = useState(false)
   return (
     <form className={styles.folderForm} onSubmit={async event => {
       event.preventDefault()
-      if (!name.trim()) return
+      if (!name.trim() || busy || duplicate) return
+      setBusy(true)
       if (await onAdd({ id: crypto.randomUUID(), name: name.trim(), color })) close()
-      else setFailed(true)
+      else { setFailed(true); setBusy(false) }
     }}>
-      <Input label="Folder name" required maxLength={60} value={name}
+      <Input label="Folder name" error={duplicate ? 'Choose a different folder name.' : undefined} required maxLength={60} value={name}
         onChange={event => setName(event.target.value)} />
       <div className={styles.folderColor}>
         <label htmlFor="folder-color">Icon color</label>
@@ -74,7 +78,7 @@ function FolderForm({ onAdd, close }: Pick<FolderPreview, 'onAdd'> & { close: ()
         </Dropdown>
       </div>
       {failed && <p role="alert">Could not save folder. Please try again.</p>}
-      <Button type="submit" disabled={!name.trim()}>Add folder</Button>
+      <Button type="submit" disabled={busy || duplicate || !name.trim()}>Add folder</Button>
     </form>
   )
 }

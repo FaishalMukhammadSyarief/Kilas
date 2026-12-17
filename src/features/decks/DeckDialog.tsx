@@ -4,7 +4,8 @@ import { DeckIcon } from '../../shared/ui/Deck'
 import { Cluster } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useNavigate } from 'react-router'
-import { db } from '../../data/database'
+import { saveDeck } from '../../data/records'
+import { nameKey } from '../../data/validate'
 import { useCollection } from './collection'
 import { artwork, type Deck } from './decks'
 import styles from './DeckDialog.module.css'
@@ -24,10 +25,10 @@ export function DeckDialog({ panel, onClose }: Props) {
   const [name, setName] = useState(deck?.name ?? '')
   const [art, setArt] = useState<Deck['art']>(deck?.art ?? 'Book')
   const [folder, setFolder] = useState(panel.mode === 'create' ? panel.folder : panel.deck.folder)
-  const duplicate = decks.some(d => d.id !== deck?.id && d.name.toLowerCase() === name.trim().toLowerCase())
+  const duplicate = decks.some(d => d.id !== deck?.id && nameKey(d.name) === nameKey(name))
 
   return (
-    <Dialog title={deck ? 'Edit deck' : 'New deck'} onClose={onClose}>
+    <Dialog title={deck ? 'Edit deck' : 'New deck'} onClose={onClose} canDismiss={() => !busy}>
       {close => (
         <form className={styles.form} onSubmit={async event => {
           event.preventDefault()
@@ -35,13 +36,13 @@ export function DeckDialog({ panel, onClose }: Props) {
           setBusy(true)
           const changes = { name: name.trim(), art, folder }
           const id = deck?.id ?? crypto.randomUUID()
-          const ok = panel.mode === 'create'
-            ? await save(db.decks.add({ ...changes, id, archived: false, bookmarked: panel.bookmarked,
-              created: Date.now(), lastStudied: null }))
-            : await save(db.decks.update(id, changes), { message: 'Deck updated.' })
-          setBusy(false)
-          setFailed(!ok)
-          if (!ok) return
+          const ok = await save(saveDeck(id, changes, deck, panel.mode === 'create' && panel.bookmarked),
+            deck ? { message: 'Deck updated.' } : undefined)
+          if (!ok) {
+            setBusy(false)
+            setFailed(true)
+            return
+          }
           close()
           if (!deck) navigate('/deck/' + id)
         }}>
@@ -65,9 +66,9 @@ export function DeckDialog({ panel, onClose }: Props) {
               {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </Dropdown>
           </div>
-          {failed && <p role="alert">Could not save your deck. Check browser storage and try again.</p>}
+          {failed && <p role="alert">Could not save. Check the folder, name and latest deck details.</p>}
           <Cluster className={styles.actions}>
-            <Button variant="secondary" onClick={close}>Cancel</Button>
+            <Button variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
             <Button type="submit" disabled={!name.trim() || duplicate || busy}>{deck ? 'Apply changes' : 'Create deck'}</Button>
           </Cluster>
         </form>

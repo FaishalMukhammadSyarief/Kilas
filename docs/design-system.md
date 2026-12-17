@@ -32,6 +32,8 @@ Today pairs a Petrol review panel with a daily goal ring and seven days of activ
 
 Library places search, filters, sorting and the layout switch above the results. Cards use [Deck](../src/shared/ui/Deck.tsx) for the same animated icon stack and sliding Grid/List selector as Design Lab. Bookmark icons toggle bookmarks, the menu edits or archives a deck, and the card opens the deck. The deck page pairs a Petrol study panel with searchable question and answer rows. The card editor accepts one card or multiple pasted pairs. The compact list leaves detailed mastery in the overview on small screens.
 
+Settings separates additive collection transfer from full replacement. Restore uses a comparison table in the shared Dialog. The destructive confirmation is labeled Replace data. The card editor guards dismissal and keeps the other input mode open if it has unsaved text.
+
 ## Shared UI
 
 - [Layout](../src/shared/ui/Layout.tsx) provides Stack for vertical flow, Cluster for wrapping controls, Grid for responsive columns and Card for grouped content. Deck cards stack a 40 px icon tile, the title and a muted count along the left edge.
@@ -43,7 +45,7 @@ On hover, filled and secondary buttons lift 1 px. Primary buttons with `arrow` e
 ## Collection and study
 
 - [Collection](../src/shared/ui/Collection.tsx) pairs status and count badges with filter chips and selectable rows. Use the native dropdown to choose a value and [ActionMenu](../src/shared/ui/ActionMenu.tsx) for commands. Navigate menus with arrows, Home, End and Escape.
-- [Toast](../src/shared/ui/Toast.tsx) floats above the page. It pauses on hover or focus. Supply Undo only when the caller can restore the change. [EmptyState](../src/shared/ui/EmptyState.tsx) provides illustrations for decks, cards, search and reviews. No reviews plays a single 830 ms sunrise with a drawn check and a brief sparkle.
+- [Toast](../src/shared/ui/Toast.tsx) floats above the page. It pauses on hover or focus. Supply Undo only when the caller can restore the change. Wait for the write to finish before showing confirmation. [EmptyState](../src/shared/ui/EmptyState.tsx) provides illustrations for decks, cards, search and reviews. No reviews plays a single 830 ms sunrise with a drawn check and a brief sparkle.
 - Textarea shares input focus and error styles. [Dropzone](../src/shared/ui/Dropzone.tsx) handles file selection and drag gestures. The preview checks extensions only and simulates loading.
 - [FlashcardSurface and RatingControls](../src/shared/ui/Study.tsx) provide reversible cards, long text, bookmarks and two rating scales. The Study Player reserves space below the flip button for rating controls and reveals interval hints after the flip. Design Lab exercises these components without saving reviews. Rating buttons keep a fixed hit area and use a border for selection. The surface stays shadow-free, lifts 2 px on hover, presses in 100 ms and returns over 320 ms. Again and Not yet turn the same icon clockwise by 180° per click, continuing from the current angle. Selection is immediate, with 340–400 ms icon animations. The flashcard preview uses a quiet canvas and two offset sheets. Choose vertical (460 ms) or horizontal (480 ms) for the next turn. The action labels share one grid cell to keep the icon stationary. Click the card or use the stationary flip button with Space or Enter. Reduced motion swaps the faces immediately. [Progress](../src/shared/ui/Progress.tsx) defaults to linear, with thin and circular variants. Changes animate over 220 ms.
 

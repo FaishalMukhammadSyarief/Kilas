@@ -1,7 +1,8 @@
 import Dexie, { type Table } from 'dexie'
-import { dayKey } from '../engine/review'
+import { dayKey } from '../engine/review.ts'
 import type { DeckRecord, Flashcard, Folder, Preferences, Session } from './model'
-import { starter } from './starter'
+import { starter } from './starter.ts'
+import { availableName } from './validate.ts'
 
 const db = new Dexie('kilas') as Dexie & {
   decks: Table<DeckRecord, string>
@@ -19,26 +20,55 @@ db.version(1).stores({
   history: 'day',
   preferences: 'id',
 })
+// Existing IDs, schedules and in-progress queues survive the upgrade. Do not merge
+// same-name folders because decks can reference either one independently.
+db.version(2).stores({ sessions: 'id, updated, deckId' }).upgrade(async tx => {
+  for (const table of ['decks', 'cards', 'preferences', 'sessions']) {
+    await tx.table(table).toCollection().modify(record => { record.revision = crypto.randomUUID() })
+  }
+  for (const table of ['folders', 'decks']) {
+    const names = new Set<string>()
+    await tx.table(table).toCollection().modify(record => {
+      record.name = availableName(record.name, names)
+    })
+  }
+  const archived = new Set((await tx.table('decks').toArray()).filter(d => d.archived).map(d => d.id))
+  const cards = new Map<string, Flashcard>((await tx.table('cards').toArray()).map(c => [c.id, c]))
+  for (const session of await tx.table<Session>('sessions').toArray()) {
+    if (!session.queue.length) continue
+    const queue = [...new Set(session.queue)].filter(id => {
+      const card = cards.get(id)
+      return card && !archived.has(card.deckId) && (!session.deckId || card.deckId === session.deckId)
+        && (session.mode !== 'marked' || card.bookmarked)
+    })
+    if (queue.length) await tx.table('sessions').update(session.id, { queue })
+    else await tx.table('sessions').delete(session.id)
+  }
+})
+
 db.on('populate', async () => {
   const { decks, cards } = starter()
   await db.decks.bulkAdd(decks)
   await db.cards.bulkAdd(cards)
   await db.folders.add({ id: 'starter', name: 'Starter decks', color: 'Amber' })
-  await db.preferences.add({ id: 'settings', goal: 20, direction: 'vertical', theme: 'system' })
+  await db.preferences.add({ id: 'settings', revision: crypto.randomUUID(), goal: 20, direction: 'vertical', theme: 'system' })
 })
 export { db }
 
 export async function readCollection(today: string) {
+  const date = new Date(today + 'T12:00:00')
+  const days = Array.from({ length: 7 }, (_, i) => dayKey(i - 6, date))
   return db.transaction('r', db.tables, async () => {
     const [decks, cards, folders, sessions, history, preferences] = await Promise.all([
       db.decks.orderBy('created').reverse().toArray(), db.cards.orderBy('created').toArray(),
       db.folders.toArray(), db.sessions.orderBy('updated').reverse().toArray(),
-      db.history.where('day').between(dayKey(-6), today, true, true).toArray(), db.preferences.get('settings'),
+      db.history.where('day').between(days[0], today, true, true).toArray(), db.preferences.get('settings'),
     ])
     if (!preferences) throw new Error('Missing settings')
     const totals = new Map(decks.map(deck => [deck.id, { cards: 0, due: 0, mastered: 0 }]))
     for (const card of cards) {
-      const total = totals.get(card.deckId)!
+      const total = totals.get(card.deckId)
+      if (!total) continue
       total.cards++
       if (card.due <= today) total.due++
       if (card.interval >= 7) total.mastered++
@@ -46,43 +76,7 @@ export async function readCollection(today: string) {
     return {
       decks: decks.map(deck => ({ ...deck, ...totals.get(deck.id)! })),
       cards, folders, sessions, preferences, today,
-      week: Array.from({ length: 7 }, (_, i) => history.find(h => h.day === dayKey(i - 6))?.count ?? 0),
+      week: days.map(day => history.find(h => h.day === day)?.count ?? 0),
     }
-  })
-}
-
-export async function removeFromQueues(ids: Set<string>, except?: string) {
-  for (const session of await db.sessions.toArray()) {
-    if (session.id === except || (except && session.mode !== 'review')) continue
-    const queue = session.queue.filter(id => !ids.has(id))
-    if (queue.length === session.queue.length) continue
-    if (queue.length) await db.sessions.update(session.id, { queue })
-    else await db.sessions.delete(session.id)
-  }
-}
-
-export function archiveDeck(id: string, archived: boolean) {
-  return db.transaction('rw', db.decks, db.cards, db.sessions, async () => {
-    await db.decks.update(id, { archived })
-    if (archived) await removeFromQueues(new Set(await db.cards.where('deckId').equals(id).primaryKeys()))
-  })
-}
-
-export function deleteCard(id: string) {
-  return db.transaction('rw', db.cards, db.sessions, async () => {
-    await db.cards.delete(id)
-    await removeFromQueues(new Set([id]))
-  })
-}
-
-export function addCards(deckId: string, pairs: Pick<Flashcard, 'front' | 'back'>[]) {
-  return db.transaction('rw', db.cards, db.decks, async () => {
-    const deck = await db.decks.get(deckId)
-    if (!deck || deck.archived) throw new Error('Deck unavailable')
-    const now = Date.now()
-    await db.cards.bulkAdd(pairs.map((pair, index) => ({
-      ...pair, deckId, id: crypto.randomUUID(), created: now + index,
-      bookmarked: false, due: dayKey(), interval: 0,
-    })))
   })
 }

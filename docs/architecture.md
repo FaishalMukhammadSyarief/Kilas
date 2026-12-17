@@ -7,12 +7,22 @@ Kilas is a local-first React, TypeScript and Vite SPA. React Router places Today
 - `app/` composes routes, sidebar and mobile drawer. Bookmarks, Archive and folder routes share the Library view. Design Lab is lazy-loaded only during development.
 - `features/decks/` owns the collection context, gallery, deck details and card editor. The provider subscribes to Dexie with a live query above both layouts. It refreshes the calendar date on focus and at 30-second intervals.
 - `features/today/` derives the daily queue and recent decks. `features/library/` scopes results before filtering and sorting. `features/study/` manages a study round, shortcuts and completion. `features/settings/` handles preferences and file transfer.
-- `data/` defines IndexedDB version 1. Starter decks are inserted only when creating the database. Deck counts derive from card records. Each review transaction checks the current session, updates the card schedule, removes overlapping scheduled work, and records completed reviews by local date. Daily history survives later collection edits.
+- `data/` defines IndexedDB version 2. Starter decks are inserted only when creating the database. Deck counts derive from card records. Each review transaction checks the current session, updates the card schedule, removes overlapping scheduled work, and records completed reviews by local date. Daily history survives later collection edits.
 - `engine/` defines calendar dates, rating intervals and queue order independently of React and storage. A repeat goes to the end. The other ratings remove the current card. Intervals are capped at 365 days.
 - `shared/ui/` holds reusable primitives and `styles/` owns tokens and global CSS.
 
-## Sessions and transfer
+## Integrity and session lifecycle
 
-Daily reviews and each deck's review, practice and saved-card queues have independent identifiers. Resuming a review appends newly due cards after pending ones. Practice leaves the schedule and history untouched. Archiving a deck or deleting a card removes its pending questions.
+Version 2 assigns revision tokens to existing decks, cards, preferences and sessions. It keeps legacy IDs and distinguishes colliding folder and deck names with numeric suffixes. Invalid pending entries are removed during the upgrade. Dexie runs the upgrade in one version-change transaction. Failed upgrades roll back.
 
-The `kilas-decks-v1` JSON format contains decks with nested cards, folder names, bookmarks and schedules. Import validates the file, assigns fresh IDs and avoids name collisions in one transaction. Session history and preferences are browser-local.
+Writes in `records.ts` validate the current row and references in the same transaction as the mutation. Conflicting edits require a fresh record. Archiving removes pending questions. Undo is offered only for reversible deck changes and checks the new revision before reverting.
+
+A session scope is a mode and optional deck. Only daily review has no deck. Each new run gets a UUID. A nonempty queue resumes with the same ID. An accepted final answer leaves an empty queue for the completed result. An invalidated queue with no remaining questions is removed without recording completion.
+
+Resuming a review appends newly due cards after pending ones. Practice leaves the schedule and history untouched. Rating compares the session revision and question with the stored run. Rejection returns a reason and writes nothing. An edit rotates affected session revisions. A completed scheduled card leaves overlapping review queues. Each transaction uses one local calendar snapshot.
+
+## Transfer and restore
+
+The `kilas-decks-v1` collection format imports decks with fresh IDs. It omits session history and preferences.
+
+Full backups use `kilas-backup-v1` with schema 2 and all six tables. Restore validates fields, IDs, references, queues and active scopes before preview and again at confirmation. A separate `kilas-recovery` database commits a safety copy first. A single read-write transaction compares the live tables with the preview, clears and replaces them, or rolls back in full. After success only the latest safety copy is retained. No network storage is involved.

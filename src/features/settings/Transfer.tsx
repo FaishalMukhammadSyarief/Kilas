@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Database, Download, Upload } from 'lucide-react'
 import { exportDecks, importDecks, parseExport } from '../../data/transfer'
-import { dayKey } from '../../engine/review'
+import { downloadJson } from './download'
 import { Button } from '../../shared/ui/Controls'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useCollection } from '../decks/collection'
@@ -17,12 +17,7 @@ export function Transfer() {
 
   async function download() {
     try {
-      const data = await exportDecks()
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
-      link.download = 'kilas-' + dayKey() + '.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+      downloadJson(await exportDecks(), 'kilas')
     } catch {
       notify({ message: 'Could not export your decks.', tone: 'error' })
     }
@@ -32,8 +27,8 @@ export function Transfer() {
     <div className={styles.row}>
       <span className={styles.icon}><Database size={22} /></span>
       <div>
-        <h2>Local storage</h2>
-        <p>Clearing site data deletes your collection. Export your decks, cards, bookmarks and schedules to a file. Sessions and daily activity stay in this browser.</p>
+        <h2>Collection transfer</h2>
+        <p>Export decks, cards and schedules. Import adds copies without replacing your progress.</p>
       </div>
       <div className={styles.transfer}>
         <Button variant="secondary" onClick={download} disabled={!decks.length}><Download size={16} />Export</Button>
@@ -50,7 +45,7 @@ export function Transfer() {
           }
         }} />
       </div>
-      {pending && <Dialog title="Import decks?" onClose={() => setPending(undefined)}>
+      {pending && <Dialog title="Import decks?" canDismiss={() => !busy} onClose={() => setPending(undefined)}>
         {close => <>
           <p>Add {countLabel(pending.decks.length, 'deck')} and {countLabel(pending.cards.length, 'card')} to your library.
             Decks with matching names will be added as separate copies.</p>
@@ -60,9 +55,8 @@ export function Transfer() {
             <Button disabled={busy} onClick={async () => {
               setBusy(true)
               const ok = await save(importDecks(pending), { message: 'Decks imported.' })
-              setBusy(false)
               if (ok) close()
-              else setFailed(true)
+              else { setBusy(false); setFailed(true) }
             }}>Import decks</Button>
           </div>
         </>}

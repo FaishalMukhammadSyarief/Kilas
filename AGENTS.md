@@ -9,4 +9,4 @@ Start in the relevant module. Follow imports and callers as needed and avoid unn
 
 See [architecture](docs/architecture.md) for boundaries and [design system](docs/design-system.md) for visual conventions.
 
-Validate with `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Inspect UI changes at `/today`, `/library` a deck and its study player, and `/design-lab` with `npm run dev`.
+Validate with `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Inspect UI changes at `/today`, `/library`, a deck and its study player, and `/design-lab` with `npm run dev`. Use a disposable browser profile for restore and migration checks. Database tests use fake-indexeddb.

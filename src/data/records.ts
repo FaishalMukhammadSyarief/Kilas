@@ -1,0 +1,109 @@
+import { dayKey } from '../engine/review.ts'
+import { db } from './database.ts'
+import type { DeckRecord, Flashcard, Folder, Preferences } from './model.ts'
+import { updateQueues } from './sessions.ts'
+import { check, current, identifier, nameKey, validateDeck, validateFolder, validatePair, validatePreferences } from './validate.ts'
+
+export function addFolder(folder: Folder) {
+  return db.transaction('rw', db.folders, async () => {
+    identifier(folder.id)
+    validateFolder(folder)
+    check(!await db.folders.filter(f => nameKey(f.name) === nameKey(folder.name)).first())
+    await db.folders.add({ id: folder.id, name: folder.name.trim(), color: folder.color })
+  })
+}
+
+type Details = Pick<DeckRecord, 'name' | 'art' | 'folder'>
+export function saveDeck(id: string, details: Details, original?: DeckRecord, bookmarked = false) {
+  return db.transaction('rw', db.decks, db.folders, async () => {
+    identifier(id)
+    validateDeck(details)
+    check(!details.folder || await db.folders.get(details.folder))
+    check(!await db.decks.filter(d => d.id !== id && nameKey(d.name) === nameKey(details.name)).first())
+    const fields = { name: details.name.trim(), art: details.art, folder: details.folder, revision: crypto.randomUUID() }
+    if (original) {
+      check(original.id === id)
+      const record = current(await db.decks.get(id), original)
+      await db.decks.put({ ...record, ...fields })
+    } else {
+      check(typeof bookmarked === 'boolean')
+      await db.decks.add({ ...fields, id, archived: false, bookmarked, created: Date.now(), lastStudied: null })
+    }
+  })
+}
+
+export function toggleDeck(original: DeckRecord, field: 'archived' | 'bookmarked', undo = false) {
+  return db.transaction('rw', db.decks, db.cards, db.sessions, async () => {
+    check(field === 'archived' || field === 'bookmarked')
+    const record = current(await db.decks.get(original.id), original)
+    const next = { ...record, [field]: !record[field], revision: crypto.randomUUID() }
+    let affected = false
+    if (field === 'archived' && next.archived) {
+      const ids = await db.cards.where('deckId').equals(next.id).primaryKeys()
+      affected = await updateQueues(new Set(ids), 'remove')
+      // Undo must never remove work started after the original action.
+      check(!(affected && undo))
+    }
+    await db.decks.put(next)
+    return { next, affected }
+  })
+}
+
+async function writableCard(original: Flashcard) {
+  const card = current(await db.cards.get(original.id), original)
+  const deck = await db.decks.get(card.deckId)
+  check(deck && !deck.archived && card.deckId === original.deckId)
+  return card
+}
+
+type Pair = Pick<Flashcard, 'front' | 'back'>
+export function editCard(original: Flashcard, pair: Pair) {
+  return db.transaction('rw', db.cards, db.decks, db.sessions, async () => {
+    validatePair(pair)
+    const card = await writableCard(original)
+    await db.cards.put({ ...card, front: pair.front.trim(), back: pair.back.trim(), revision: crypto.randomUUID() })
+    await updateQueues(new Set([card.id]), 'edit')
+  })
+}
+
+export function bookmarkCard(original: Flashcard) {
+  return db.transaction('rw', db.cards, db.decks, db.sessions, async () => {
+    const card = await writableCard(original)
+    await db.cards.put({ ...card, bookmarked: !card.bookmarked, revision: crypto.randomUUID() })
+    if (card.bookmarked) await updateQueues(new Set([card.id]), 'unmark')
+  })
+}
+
+export function deleteCard(original: Flashcard) {
+  return db.transaction('rw', db.cards, db.decks, db.sessions, async () => {
+    const card = await writableCard(original)
+    await db.cards.delete(card.id)
+    await updateQueues(new Set([card.id]), 'remove')
+  })
+}
+
+export function addCards(deckId: string, pairs: Pair[]) {
+  return db.transaction('rw', db.cards, db.decks, async () => {
+    const deck = await db.decks.get(deckId)
+    check(deck && !deck.archived && pairs.length)
+    const now = new Date()
+    const due = dayKey(0, now)
+    await db.cards.bulkAdd(pairs.map((pair, index) => {
+      validatePair(pair)
+      return {
+        front: pair.front.trim(), back: pair.back.trim(), deckId, id: crypto.randomUUID(),
+        revision: crypto.randomUUID(), created: now.getTime() + index, bookmarked: false, due, interval: 0,
+      }
+    }))
+  })
+}
+
+export function changePreferences(original: Preferences, changes: Partial<Pick<Preferences, 'direction' | 'theme' | 'goal'>>) {
+  return db.transaction('rw', db.preferences, async () => {
+    const record = current(await db.preferences.get('settings'), original)
+    check(Object.keys(changes).every(k => ['direction', 'theme', 'goal'].includes(k)))
+    const next = { ...record, ...changes, revision: crypto.randomUUID() }
+    validatePreferences(next)
+    await db.preferences.put(next)
+  })
+}

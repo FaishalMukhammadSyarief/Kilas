@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDownUp, Check } from 'lucide-react'
-import { addCards, db } from '../../data/database'
+import { addCards, editCard } from '../../data/records'
 import type { Flashcard } from '../../data/model'
 import { Button, Feedback, IconButton, Textarea } from '../../shared/ui/Controls'
 import { Dialog } from '../../shared/ui/Overlays'
@@ -29,21 +29,63 @@ function parsePairs(input: string) {
   return { pairs, error: '' }
 }
 
+type Draft = { front: string; back: string; batch: boolean; text: string; revision?: string }
+
+function readDraft(key: string): Draft | undefined {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    if (typeof value?.front === 'string' && typeof value.back === 'string' &&
+        typeof value.text === 'string' && typeof value.batch === 'boolean') return value
+  } catch { /* Storage may be blocked. The close guard still protects this tab. */ }
+}
+
 export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
   const { save } = useCollection()
-  const [front, setFront] = useState(card?.front ?? '')
-  const [back, setBack] = useState(card?.back ?? '')
-  const [batch, setBatch] = useState(false)
-  const [text, setText] = useState('')
+  const key = 'kilas.draft.' + deckId + '.' + (card ? 'edit.' + card.id : 'new')
+  const [draft] = useState(() => readDraft(key))
+  const [front, setFront] = useState(draft?.front ?? card?.front ?? '')
+  const [back, setBack] = useState(draft?.back ?? card?.back ?? '')
+  const [batch, setBatch] = useState(draft?.batch ?? false)
+  const [text, setText] = useState(draft?.text ?? '')
   const [saved, setSaved] = useState(0)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const question = useRef<HTMLTextAreaElement>(null)
   const { pairs, error } = batch ? parsePairs(text) : { pairs: [{ front: front.trim(), back: back.trim() }], error: '' }
-  const disabled = busy || !!error || !pairs.length || !pairs[0].front || !pairs[0].back
+  const lock = useRef(false)
+  const changed = front !== (card?.front ?? '') || back !== (card?.back ?? '')
+  const dirty = changed || !!text
+  const conflict = !!card && !!draft && draft.revision !== card.revision
+  function clearDraft() {
+    try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
+  }
+  function canDismiss() {
+    if (lock.current || (dirty && !window.confirm('Discard your unsaved card draft?'))) return false
+    clearDraft()
+    return true
+  }
+  useEffect(() => {
+    if (lock.current) return
+    try {
+      if (dirty) sessionStorage.setItem(key, JSON.stringify({
+        front, back, batch, text, revision: draft?.revision ?? card?.revision,
+      }))
+      else sessionStorage.removeItem(key)
+    } catch { /* Fall back to the close and unload guards. */ }
+  }, [key, front, back, batch, text, dirty, draft, card])
+  useEffect(() => {
+    if (!dirty && !busy) return
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', protect)
+    return () => window.removeEventListener('beforeunload', protect)
+  }, [dirty, busy])
+  const disabled = conflict || busy || !!error || !pairs.length || !pairs[0].front || !pairs[0].back
 
   return (
-    <Dialog title={card ? 'Edit card' : 'Add cards'} onClose={onClose}>
+    <Dialog title={card ? 'Edit card' : 'Add cards'} onClose={onClose} canDismiss={canDismiss}>
       {close => (
         <form className={styles.form} onKeyDown={e => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -52,42 +94,59 @@ export function CardEditor({ deckId, card, onClose, onSaved }: Props) {
           }
         }} onSubmit={async event => {
           event.preventDefault()
-          if (disabled) return
+          if (disabled || lock.current) return
+          lock.current = true
           const more = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'more'
           setBusy(true)
-          const ok = await save(card ? db.cards.update(card.id, pairs[0]) : addCards(deckId, pairs),
+          const ok = await save(card ? editCard(card, pairs[0]) : addCards(deckId, pairs),
             more ? undefined : { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' })
-          setBusy(false)
           setFailed(!ok)
-          if (!ok) return
+          if (!ok) {
+            lock.current = false
+            setBusy(false)
+            return
+          }
           onSaved()
-          if (!more) return close()
-          setSaved(n => n + 1)
-          setFront('')
-          setBack('')
-          question.current?.focus()
+          const otherDraft = batch ? changed : !!text
+          if (!otherDraft && !more) {
+            clearDraft()
+            close()
+            return
+          }
+          lock.current = false
+          setBusy(false)
+          setSaved(n => n + pairs.length)
+          if (batch) setText('')
+          else {
+            setFront('')
+            setBack('')
+          }
+          if (otherDraft && !more) setBatch(!batch)
+          else requestAnimationFrame(() => question.current?.focus())
         }}>
+          {conflict && <Feedback tone="error">The card changed. Copy your draft before discarding it and reopening the latest card.</Feedback>}
+          {draft && !conflict && !saved && <p role="status">Unsaved draft recovered.</p>}
           {!card && <div className={styles.tabs}>
-            <Button size="small" variant={batch ? 'ghost' : 'primary'} aria-pressed={!batch} onClick={() => setBatch(false)}>One card</Button>
-            <Button size="small" variant={batch ? 'primary' : 'ghost'} aria-pressed={batch} onClick={() => setBatch(true)}>Paste multiple</Button>
+            <Button disabled={busy} size="small" variant={batch ? 'ghost' : 'primary'} aria-pressed={!batch} onClick={() => setBatch(false)}>One card</Button>
+            <Button disabled={busy} size="small" variant={batch ? 'primary' : 'ghost'} aria-pressed={batch} onClick={() => setBatch(true)}>Paste multiple</Button>
           </div>}
           {batch ? (
-            <Textarea label="Questions and answers" aria-label="Questions and answers" rows={7} value={text} onChange={e => setText(e.target.value)}
+            <Textarea readOnly={busy} label="Questions and answers" aria-label="Questions and answers" rows={7} value={text} onChange={e => setText(e.target.value)}
               placeholder={'Japan :: Tokyo\nCanada :: Ottawa'} error={error}
               hint="Paste two spreadsheet columns or use Question :: Answer, one card per line." />
           ) : (
             <>
-              <Textarea ref={question} label="Question" aria-label="Question" rows={3} value={front} required maxLength={4000}
+              <Textarea readOnly={busy} ref={question} label="Question" aria-label="Question" rows={3} value={front} required maxLength={4000}
                 placeholder="What do you want to remember?" onChange={e => setFront(e.target.value)} />
               <div className={styles.swap}>
-                <IconButton icon={ArrowDownUp} label="Swap sides" variant="secondary"
+                <IconButton disabled={busy} icon={ArrowDownUp} label="Swap sides" variant="secondary"
                   onClick={() => { setFront(back); setBack(front) }} />
               </div>
-              <Textarea label="Answer" aria-label="Answer" rows={4} value={back} required maxLength={4000}
+              <Textarea readOnly={busy} label="Answer" aria-label="Answer" rows={4} value={back} required maxLength={4000}
                 placeholder="Write a clear, concise answer" onChange={e => setBack(e.target.value)} />
             </>
           )}
-          {failed && <Feedback tone="error">Could not save. Check storage and try again.</Feedback>}
+          {failed && <Feedback tone="error">Could not save. Check the latest card and your storage. Your draft is still here.</Feedback>}
           {saved > 0 && <p role="status" className={styles.saved}><Check size={16} />{countLabel(saved, 'card')} added</p>}
           <div className={styles.buttons}>
             {!batch && !card && <Button type="submit" variant="secondary" value="more" disabled={disabled}>Save &amp; add another</Button>}

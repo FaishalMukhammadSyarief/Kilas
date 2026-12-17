@@ -89,13 +89,13 @@ function Resume({ session, deck }: { session: Session; deck?: Deck }) {
 }
 
 export function Today() {
-  const { decks, week, create, sessions } = useCollection()
+  const { decks, week, create, sessions, today: date } = useCollection()
   const active = decks.filter(deck => !deck.archived).sort(byRecent)
   const recent = active.slice(0, 3)
   const queue = active.filter(deck => deck.due > 0)
   const paused = sessions.find(session => session.deckId && session.queue.length)
-  const continuing = sessions.find(s => s.id === 'daily' && s.queue.length)
-  const today = new Date()
+  const continuing = sessions.find(s => s.mode === 'review' && !s.deckId && s.queue.length)
+  const today = new Date(date + 'T12:00:00')
 
   return (
     <div className={page.page}>

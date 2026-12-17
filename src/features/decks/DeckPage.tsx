@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Archive, ArchiveRestore, ArrowLeft, Bookmark, Pencil, Plus, Search, Trash2 } from 'lucide-react'
-import { db, deleteCard } from '../../data/database'
+import { bookmarkCard, deleteCard } from '../../data/records'
 import type { Flashcard } from '../../data/model'
 import { ActionMenu } from '../../shared/ui/ActionMenu'
 import { Button, Dropdown, IconButton, Input } from '../../shared/ui/Controls'
@@ -44,6 +44,8 @@ export function DeckPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All cards')
   const [editor, setEditor] = useState<Flashcard | 'new'>()
+  const [deleting, setDeleting] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
   const [removing, setRemoving] = useState<Flashcard>()
   const deck = decks.find(d => d.id === deckId)
   if (!deck) return <EmptyState title="Deck not found" description="Choose another deck from your library." scene="decks">
@@ -100,7 +102,7 @@ export function DeckPage() {
                   </span>
                   <div className={styles.actions}>
                     <IconButton label="Bookmark card" aria-label={'Bookmark card ' + (index + 1)} icon={Bookmark} aria-pressed={card.bookmarked}
-                      onClick={() => save(db.cards.update(card.id, { bookmarked: !card.bookmarked }))} />
+                      onClick={() => save(bookmarkCard(card))} />
                     <ActionMenu label={'Card options ' + (index + 1)} actions={[
                       { label: 'Edit card', icon: Pencil, run: () => setEditor(card) },
                       { label: 'Delete card', icon: Trash2, danger: true, run: () => setRemoving(card) },
@@ -120,16 +122,23 @@ export function DeckPage() {
           </EmptyState>
         </section>
       )}
-      {editor && <CardEditor card={editor === 'new' ? undefined : editor} deckId={deck.id}
+      {editor && <CardEditor key={deck.id} card={editor === 'new' ? undefined : editor} deckId={deck.id}
         onSaved={reset} onClose={() => setEditor(undefined)} />}
-      {removing && <Dialog title="Delete this card?" onClose={() => setRemoving(undefined)}>
+      {removing && <Dialog title="Delete this card?" canDismiss={() => !deleting} onClose={() => {
+        setRemoving(undefined)
+        setDeleting(false)
+        setDeleteFailed(false)
+      }}>
         {close => <>
           <p className={styles.preview}>{removing.front}</p>
           <p>This permanently removes the card and its review schedule.</p>
+          {deleteFailed && <p role="alert">Could not delete. Check the latest card and try again.</p>}
           <div className={styles.buttons}>
-            <Button variant="secondary" onClick={close}>Cancel</Button>
-            <Button variant="danger" onClick={async () => {
-              if (await save(deleteCard(removing.id), { message: 'Card deleted.' })) close()
+            <Button variant="secondary" disabled={deleting} onClick={close}>Cancel</Button>
+            <Button variant="danger" disabled={deleting || deleteFailed} onClick={async () => {
+              setDeleting(true)
+              if (await save(deleteCard(removing), { message: 'Card deleted.' })) close()
+              else { setDeleting(false); setDeleteFailed(true) }
             }}>Delete card</Button>
           </div>
         </>}

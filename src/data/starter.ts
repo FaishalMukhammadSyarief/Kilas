@@ -1,4 +1,4 @@
-import { dayKey } from '../engine/review'
+import { dayKey } from '../engine/review.ts'
 import type { DeckRecord, Flashcard } from './model'
 
 const lessons: Array<Pick<DeckRecord, 'id' | 'name' | 'art'> & { pairs: [string, string][] }> = [
@@ -43,12 +43,13 @@ export function starter() {
   const decks: DeckRecord[] = []
   const cards: Flashcard[] = []
   const now = Date.now()
+  const due = dayKey(0, new Date(now))
   for (const { pairs, ...deck } of lessons) {
-    decks.push({ ...deck, created: now - decks.length, folder: 'starter', lastStudied: null,
+    decks.push({ ...deck, revision: crypto.randomUUID(), created: now - decks.length, folder: 'starter', lastStudied: null,
       archived: false, bookmarked: false })
     pairs.forEach(([front, back], index) => cards.push({
-      id: deck.id + index, deckId: deck.id, front, back, bookmarked: false,
-      created: now - pairs.length + index, due: dayKey(), interval: 0,
+      id: deck.id + index, revision: crypto.randomUUID(), deckId: deck.id, front, back, bookmarked: false,
+      created: now - pairs.length + index, due, interval: 0,
     }))
   }
   return { decks, cards }

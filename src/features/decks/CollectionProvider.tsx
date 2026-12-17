@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { archiveDeck, db, readCollection } from '../../data/database'
+import { addFolder, toggleDeck } from '../../data/records'
+import type { DeckRecord } from '../../data/model'
+import { readCollection } from '../../data/database'
 import { begin } from '../../data/sessions'
 import { dayKey } from '../../engine/review'
 import { Toast, type Notice } from '../../shared/ui/Toast'
@@ -46,7 +48,8 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
 
   async function save(write: Promise<unknown>, success?: Notice) {
     try {
-      await write
+      const result = await write
+      if (result === 0 || result === false) throw new Error('No record changed')
       if (success) notify(success)
       return true
     } catch {
@@ -55,21 +58,30 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function change(deck: DeckRecord, field: 'archived' | 'bookmarked') {
+    try {
+      const { next, affected } = await toggleDeck(deck, field)
+      const message = field === 'bookmarked'
+        ? (next.bookmarked ? 'Deck bookmarked.' : 'Bookmark removed.')
+        : (next.archived ? 'Deck archived.' : 'Deck restored.')
+      notify({
+        message: affected ? 'Deck archived and removed from pending sessions.' : message,
+        tone: next.archived ? 'archive' : 'success',
+        undo: affected ? undefined : async () => { await toggleDeck(next, field, true) },
+      })
+    } catch {
+      notify({ tone: 'error', message: 'Could not update this deck. Refresh and try again.' })
+    }
+  }
+
   const collection: Collection = {
     ...data, save, notify,
-    addFolder: folder => save(db.folders.add(folder), { message: 'Folder created.' }),
+    addFolder: folder => save(addFolder(folder), { message: 'Folder created.' }),
     create: (folder = '', bookmarked = false) => setPanel({ mode: 'create', folder, bookmarked }),
     inspect: deck => navigate('/deck/' + deck.id),
     edit: deck => setPanel({ mode: 'edit', deck }),
-    bookmark: deck => save(db.decks.update(deck.id, { bookmarked: !deck.bookmarked }), {
-      message: deck.bookmarked ? 'Bookmark removed.' : 'Deck bookmarked.',
-      undo: () => save(db.decks.update(deck.id, { bookmarked: deck.bookmarked })),
-    }),
-    archive: deck => save(archiveDeck(deck.id, !deck.archived), {
-      message: deck.archived ? 'Deck restored.' : 'Deck archived.',
-      tone: deck.archived ? 'success' : 'archive',
-      undo: () => save(archiveDeck(deck.id, deck.archived)),
-    }),
+    bookmark: deck => change(deck, 'bookmarked'),
+    archive: deck => change(deck, 'archived'),
     study: async (mode, deckId) => {
       try {
         const id = await begin(mode, deckId)

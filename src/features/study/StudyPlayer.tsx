@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { X } from 'lucide-react'
-import { db } from '../../data/database'
+import { bookmarkCard } from '../../data/records'
 import type { Flashcard, Session } from '../../data/model'
 import { rate } from '../../data/sessions'
 import { intervalDays, ratings, type Rating } from '../../engine/review'
@@ -15,7 +15,7 @@ import { artwork, countLabel, type Deck } from '../decks/decks'
 import styles from './StudyPlayer.module.css'
 
 function Round({ session, deck, card }: { session: Session; deck: Deck; card: Flashcard }) {
-  const { preferences, save } = useCollection()
+  const { preferences, save, notify } = useCollection()
   const [answer, setAnswer] = useState(false)
   const [selected, setSelected] = useState('')
   const practice = session.mode !== 'review'
@@ -27,7 +27,14 @@ function Round({ session, deck, card }: { session: Session; deck: Deck; card: Fl
   async function grade(rating: Rating) {
     if (selected || !answer) return
     setSelected(practice ? (rating === 'Good' ? 'Remembered' : 'Not yet') : rating)
-    if (!await save(rate(session, rating))) setSelected('')
+    try {
+      const result = await rate(session, rating)
+      if (result.accepted) return
+      notify({ tone: 'error', message: 'This question has changed. Your rating was not applied.' })
+    } catch {
+      notify({ tone: 'error', message: 'Could not save your answer. Try again.' })
+    }
+    setSelected('')
   }
 
   useEffect(() => {
@@ -46,7 +53,7 @@ function Round({ session, deck, card }: { session: Session; deck: Deck; card: Fl
     <section className={styles.round} data-saving={!!selected} aria-label="Flashcard">
       <FlashcardSurface direction={preferences.direction} deck={deck.name} icon={artwork[deck.art].icon}
         front={card.front} back={card.back} bookmarked={card.bookmarked} onFlip={setAnswer}
-        onBookmark={() => save(db.cards.update(card.id, { bookmarked: !card.bookmarked }))} />
+        onBookmark={() => save(bookmarkCard(card))} />
       <div className={styles.response}>
         {answer ? <>
           <RatingControls mode={practice ? 'mastery' : 'recall'} value={selected}
@@ -82,7 +89,7 @@ export function StudyPlayer() {
     return () => window.removeEventListener('keydown', exit)
   }, [navigate, returnTo])
 
-  if (!session) return (
+  if (!session || (session.queue.length && (!card || !deck || deck.archived))) return (
     <main className="startup">
       <EmptyState scene="decks" title="No active session" description="Choose a deck to start learning.">
         <Link to="/today">Go to Today</Link>
@@ -104,7 +111,7 @@ export function StudyPlayer() {
           <X size={18} aria-hidden />Exit
         </Button>
       </header>
-      {card && deck ? <Round key={card.id + '-' + session.updated} {...{ session, card, deck }} /> : (
+      {card && deck ? <Round key={card.id + '-' + session.revision} {...{ session, card, deck }} /> : (
         <section className={styles.finish} aria-live="polite">
           <EmptyState scene="reviews" title={practice ? 'Practice complete!' : 'Review complete!'}
             description={countLabel(done, 'card') + ' completed · ' + session.retries + (session.retries === 1 ? ' retry' : ' retries')}>

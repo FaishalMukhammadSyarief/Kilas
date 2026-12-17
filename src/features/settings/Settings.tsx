@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ArrowUpRight, CircleHelp, FlipVertical2, Monitor, Moon, Sun, SunMoon, Target } from 'lucide-react'
-import { db } from '../../data/database'
-import type { Preferences } from '../../data/model'
+import { changePreferences } from '../../data/records'
+import { goals, type Preferences } from '../../data/model'
 import { Button, Dropdown } from '../../shared/ui/Controls'
 import { Card } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useCollection } from '../decks/collection'
 import page from '../../shared/ui/Page.module.css'
+import { BackupSettings } from './Backup'
 import { Transfer } from './Transfer'
 import styles from './Settings.module.css'
 
@@ -15,7 +16,7 @@ const themes = { light: Sun, dark: Moon, system: Monitor }
 export function Settings() {
   const [about, setAbout] = useState(false)
   const { preferences, save } = useCollection()
-  const update = (changes: Partial<Omit<Preferences, 'id'>>) => save(db.preferences.update('settings', changes))
+  const update = (changes: Partial<Omit<Preferences, 'id' | 'revision'>>) => save(changePreferences(preferences, changes))
   return (
     <div className={page.page}>
       <header className={page.heading}><h1>Settings<span>.</span></h1></header>
@@ -36,7 +37,7 @@ export function Settings() {
           <span className={styles.icon}><Target size={22} /></span>
           <div><h2>Daily goal</h2><p>Count completed reviews toward your daily target.</p></div>
           <Dropdown aria-label="Daily goal" value={preferences.goal} onChange={e => update({ goal: Number(e.target.value) })}>
-            {[5, 10, 15, 20, 30, 50, 100].map(n => <option key={n} value={n}>{n} cards</option>)}
+            {goals.map(n => <option key={n} value={n}>{n} cards</option>)}
           </Dropdown>
         </div>
         <div className={styles.row}>
@@ -48,6 +49,7 @@ export function Settings() {
           </Dropdown>
         </div>
         <Transfer />
+        <BackupSettings />
         <div className={styles.row}>
           <span className={styles.icon}><CircleHelp size={22} /></span>
           <div><h2>About Kilas</h2><p>Knowledge through Interactive Learning and Active Study</p></div>
