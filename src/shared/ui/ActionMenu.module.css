@@ -1,0 +1,45 @@
+.trigger.trigger { padding: 0; width: 40px; }
+.trigger[aria-expanded=true] { background: var(--color-hover); }
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(212px, 100vw - 28px);
+  max-height: calc(100dvh - 16px);
+  padding: var(--space-unit);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
+  --offset: -4px;
+  transition: opacity var(--motion-fast), translate var(--motion-fast), scale var(--motion-fast),
+    overlay var(--motion-fast) allow-discrete, display var(--motion-fast) allow-discrete;
+}
+.menu[data-side=above] { --offset: 4px; }
+.menu:popover-open { transition-duration: calc(170ms * var(--motion-factor)); }
+.menu:not(:popover-open) { opacity: 0; translate: 0 var(--offset); scale: .96; pointer-events: none; }
+@starting-style {
+  .menu:popover-open { opacity: 0; translate: 0 var(--offset); scale: .96; }
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+  min-height: 42px;
+  border-radius: var(--radius-control);
+  font: var(--type-label);
+  font-weight: 500;
+}
+.menu button:is(:hover, :focus-visible) { background: var(--color-selected); }
+.menu button:focus-visible { outline-offset: -2px; outline-width: 2px; }
+.menu button[data-danger] { color: var(--color-error); margin-top: 8px; position: relative; }
+.menu button[data-danger]::before {
+  content: '';
+  position: absolute;
+  inset: -5px 6px auto;
+  border-top: var(--border);
+}
+.menu button[data-danger]:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 10%, transparent); }

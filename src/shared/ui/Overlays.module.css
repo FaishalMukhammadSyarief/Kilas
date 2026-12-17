@@ -15,6 +15,31 @@
   width: min(300px, 100% - var(--space-8));
   background: var(--color-sidebar);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog, .drawer {
+    --enter-offset: 0 8px;
+    --enter-scale: .98;
+    transition: opacity var(--motion-panel), translate var(--motion-panel), scale var(--motion-panel);
+  }
+  .drawer { --enter-offset: -16px 0; --enter-scale: 1; }
+  .dialog::backdrop, .drawer::backdrop { transition: opacity var(--motion-panel); }
+  :is(.dialog, .drawer)[data-closing] {
+    opacity: 0;
+    translate: var(--enter-offset);
+    scale: var(--enter-scale);
+    transition-duration: calc(140ms * var(--motion-factor));
+  }
+  :is(.dialog, .drawer)[data-closing]::backdrop { opacity: 0; transition-duration: calc(140ms * var(--motion-factor)); }
+  @starting-style {
+    .dialog[open], .drawer[open] {
+      opacity: 0;
+      translate: var(--enter-offset);
+      scale: var(--enter-scale);
+    }
+    .dialog[open]::backdrop, .drawer[open]::backdrop { opacity: 0; }
+  }
+}
+
 .content {
   padding: min(var(--page-padding), var(--space-6));
   display: flex;

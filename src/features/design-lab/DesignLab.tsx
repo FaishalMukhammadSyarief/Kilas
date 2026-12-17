@@ -1,41 +1,53 @@
 import { useState } from 'react'
 import {
-  ArrowUpRight, Bookmark, CheckCircle2, CircleAlert, CircleX, Heart, Info,
+  Bookmark, CheckCircle2, CircleAlert, CircleX, Heart, Info,
   LayoutGrid, Leaf, List, LoaderCircle, Plus, Search, Shuffle, Zap,
 } from 'lucide-react'
 import { Button, Choice, Dropdown, Feedback, IconButton, Input } from '../../shared/ui/Controls'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { Card, Cluster, Grid, Stack } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
+import { Toast, type Notice } from '../../shared/ui/Toast'
+import { CollectionLab } from './CollectionLab'
+import { EmptyLab, ToastLab } from './FeedbackLab'
+import { DropzoneLab, TextareaLab } from './FieldLab'
+import { ProgressLab, RatingLab, SurfaceLab } from './StudyLab'
+import { MotionLab } from './MotionLab'
 import { Masthead } from './Masthead'
 import { Palette, Typography } from './Specimens'
 import styles from './DesignLab.module.css'
 
 function Actions() {
   const [dialog, setDialog] = useState('')
-  const [saved, setSaved] = useState(false)
+  const [favorite, setFavorite] = useState(false)
+  const [bookmarked, setBookmarked] = useState(false)
   return (
     <Card>
       <h2>Buttons</h2>
       <Cluster className={styles.examples}>
-        <Button onClick={() => setDialog('Primary')}>
-          Primary <span className={styles.arrow}><ArrowUpRight size={12} strokeWidth={2.5} aria-hidden /></span>
-        </Button>
+        <Button arrow onClick={() => setDialog('Primary')}>Primary</Button>
         <Button variant="accent" onClick={() => setDialog('Accent')}>Accent</Button>
         <Button variant="secondary" onClick={() => setDialog('Secondary')}>Secondary</Button>
         <Button variant="ghost" onClick={() => setDialog('Ghost')}>Ghost</Button>
         <IconButton variant="primary" icon={Plus} label="Open dialog" onClick={() => setDialog('Icon button')} />
-        <IconButton variant="secondary" icon={Heart} label="Favorite" aria-pressed={saved}
-          className={saved ? styles.saved : ''} onClick={() => setSaved(!saved)} />
+        <IconButton variant="secondary" icon={Heart} label="Favorite" aria-pressed={favorite}
+          onClick={() => setFavorite(!favorite)} />
+        <IconButton variant="secondary" icon={Bookmark} label="Bookmark" aria-pressed={bookmarked}
+          onClick={() => setBookmarked(!bookmarked)} />
         <Button disabled>Disabled</Button>
         <Button variant="danger" onClick={() => setDialog('Danger')}>Danger</Button>
       </Cluster>
       {dialog && (
         <Dialog title={dialog + ' button'} onClose={() => setDialog('')}>
-          <p>This is a dialog preview. Press Escape or use either button to close it.</p>
-          <Cluster>
-            <Button variant="secondary" onClick={() => setDialog('')}>Cancel</Button>
-            <Button variant={dialog === 'Danger' ? 'danger' : 'primary'} onClick={() => setDialog('')}>Confirm</Button>
-          </Cluster>
+          {close => (
+            <>
+              <p>This is a dialog preview. Press Escape or use either button to close it.</p>
+              <Cluster>
+                <Button variant="secondary" onClick={close}>Cancel</Button>
+                <Button variant={dialog === 'Danger' ? 'danger' : 'primary'} onClick={close}>Confirm</Button>
+              </Cluster>
+            </>
+          )}
         </Dialog>
       )}
     </Card>
@@ -69,22 +81,34 @@ function Controls() {
   )
 }
 
+const decks = [
+  { name: 'Deck card', count: 48, icon: Zap, color: 'var(--color-highlight)', sample: 'What is the SI unit of electric current?', answer: 'Ampere' },
+  { name: 'Botany', count: 32, icon: Leaf, color: '#a1c7ac', sample: 'Which pigment gives leaves their green color?', answer: 'Chlorophyll' },
+]
+
 function DeckCards() {
+  const [preview, setPreview] = useState<typeof decks[number]>()
   return (
     <Card>
       <h2>Deck cards</h2>
       <Stack className={styles.examples}>
-        {[
-          { name: 'Deck card', count: 48, icon: Zap, color: 'var(--color-highlight)' },
-          { name: 'Botany', count: 32, icon: Leaf, color: '#a1c7ac' },
-        ].map(({ name, count, icon: Icon, color }) => (
-          <div key={name} className={styles.deck}>
-            <span style={{ background: color }}><Icon size={22} strokeWidth={1.8} aria-hidden /></span>
-            <p>{name}</p>
-            <small>{count} cards</small>
-          </div>
-        ))}
+        {decks.map(deck => {
+          const { name, count, icon: Icon, color } = deck
+          return (
+            <button key={name} type="button" className={styles.deck} aria-haspopup="dialog" onClick={() => setPreview(deck)}>
+              <span><span style={{ background: color }}><Icon size={22} strokeWidth={1.8} aria-hidden /></span></span>
+              {name}
+              <small>{count} cards</small>
+            </button>
+          )
+        })}
       </Stack>
+      {preview && (
+        <Dialog title={preview.name} onClose={() => setPreview(undefined)}>
+          <p>{preview.sample}</p>
+          <strong>{preview.answer}</strong>
+        </Dialog>
+      )}
     </Card>
   )
 }
@@ -109,8 +133,10 @@ function States() {
           <Feedback tone="info"><Info size={18} />You’re working offline.</Feedback>
         </Stack>
       )}
-      {state === 'Empty' && <Feedback tone="info"><Bookmark size={18} />No bookmarks yet.</Feedback>}
-      {state === 'Loading' && <Feedback tone="info"><LoaderCircle size={18} />Loading preview…</Feedback>}
+      {state === 'Empty' && (
+        <EmptyState scene="cards" title="No bookmarks yet" description="Bookmark a card to find it here later." />
+      )}
+      {state === 'Loading' && <Feedback tone="info"><LoaderCircle className={styles.spinner} size={18} aria-hidden />Loading preview…</Feedback>}
     </Card>
   )
 }
@@ -146,9 +172,15 @@ function TokenExamples() {
 }
 
 export default function DesignLab() {
+  const [notice, setNotice] = useState<(Notice & { id: number })>()
+  function notify(next: Notice) {
+    setNotice(previous => ({ ...next, id: (previous?.id ?? 0) + 1 }))
+  }
+
   return (
     <Stack className={styles.lab}>
       <Masthead />
+      <MotionLab />
       <Grid>
         <Palette />
         <Typography />
@@ -156,8 +188,17 @@ export default function DesignLab() {
         <Controls />
         <DeckCards />
         <States />
+        <CollectionLab notify={notify} />
+        <EmptyLab />
+        <ToastLab notify={notify} />
+        <TextareaLab />
+        <DropzoneLab />
+        <SurfaceLab />
+        <RatingLab />
+        <ProgressLab />
         <TokenExamples />
       </Grid>
+      {notice && <Toast {...notice} onDismiss={() => setNotice(undefined)} />}
     </Stack>
   )
 }

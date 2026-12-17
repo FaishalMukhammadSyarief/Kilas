@@ -1,0 +1,31 @@
+.progress { background: var(--color-border); border-radius: 20px; }
+.progress div { height: 10px; background: var(--color-success); border-radius: inherit; }
+.progress[data-variant=thin] div { height: 4px; background: var(--color-accent); }
+.progress[data-variant=circular] { width: var(--ring-size, 104px); background: transparent; }
+.progress svg { display: block; width: 100%; overflow: visible; }
+.progress circle { stroke-width: 7; stroke: var(--color-border); fill: none; }
+.progress circle + circle { stroke: var(--color-success); stroke-linecap: round; }
+.progress text { font: 550 1.125rem var(--font-display); fill: var(--color-text); font-variant-numeric: tabular-nums; }
+.check {
+  stroke: var(--color-success);
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: draw var(--motion-panel);
+}
+.burst {
+  fill: var(--color-highlight);
+  opacity: 0;
+  transform-origin: center;
+  animation: celebrate var(--motion-celebrate);
+}
+.burst path:nth-child(even) { fill: var(--color-accent); }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes celebrate {
+  from { opacity: 0; scale: .55; rotate: -18deg; }
+  35% { opacity: 1; }
+  60% { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 1.12; }
+}

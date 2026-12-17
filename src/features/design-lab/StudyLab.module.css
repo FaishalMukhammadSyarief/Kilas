@@ -1,0 +1,22 @@
+.stage {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) 8%;
+  overflow: clip;
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+}
+.label { font: var(--type-meta); text-transform: uppercase; letter-spacing: .08em; color: var(--color-muted); }
+.label:not(:first-child) { padding-top: var(--space-4); border-top: var(--border); }
+.goal button { margin-left: auto; min-width: 104px; }
+.goal { font-variant-numeric: tabular-nums; border-top: var(--border); padding-top: var(--space-4); }
+@container (max-width: 480px) {
+  .stage { padding: var(--space-4) 6%; }
+  .options { width: 100%; justify-content: space-between; }
+  .options > div { flex: auto; }
+}
+@container (max-width: 360px) {
+  .goal { --ring-size: 84px; display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-5); }
+  .goal > :first-child { grid-row: span 2; }
+  .goal button { justify-self: start; margin: 0; }
+}

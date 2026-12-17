@@ -1,0 +1,48 @@
+.toast {
+  position: fixed;
+  z-index: 10;
+  touch-action: pan-y;
+  bottom: max(var(--page-padding), env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: min(420px, 100% - 32px);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  font: var(--type-label);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+  animation: arrive var(--motion-panel);
+}
+.message {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  animation: change var(--motion-draw);
+}
+@keyframes change { from { opacity: 0; translate: 0 3px; } }
+.toast[data-tone=success] .message > svg { animation: confirm var(--motion-pop); }
+.toast[data-tone=success] .message > svg path { animation: draw var(--motion-panel); }
+@keyframes draw { from { stroke-dasharray: 24; stroke-dashoffset: 24; } to { stroke-dasharray: 24; stroke-dashoffset: 0; } }
+@keyframes confirm { from { rotate: -35deg; scale: .82; } 65% { scale: 1.1; } }
+.message > svg { color: light-dark(var(--color-mustard), var(--color-success)); }
+.toast[data-tone=error] .message > svg { color: light-dark(#ffac93, var(--color-error)); }
+.toast span { flex: 1; overflow-wrap: anywhere; }
+.toast button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-unit);
+  min-height: 40px;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+}
+.toast button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.toast[data-closing=true] { animation: leave var(--motion-fast) forwards; }
+@keyframes arrive { from { opacity: 0; translate: 0 8px; } }
+@keyframes leave { to { opacity: 0; } }

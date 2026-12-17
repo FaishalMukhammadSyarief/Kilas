@@ -1,0 +1,108 @@
+import { useRef, useState } from 'react'
+import { Bookmark, Check, ChevronsRight, Minus, RefreshCw, RotateCw, type LucideIcon } from 'lucide-react'
+import { Button } from './Controls'
+import styles from './Study.module.css'
+
+export type FlipDirection = 'vertical' | 'horizontal'
+
+type SurfaceProps = {
+  direction?: FlipDirection
+  deck: string
+  icon: LucideIcon
+  front: string
+  back: string
+  bookmarked: boolean
+  onBookmark: () => void
+}
+
+export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, bookmarked, onBookmark }: SurfaceProps) {
+  const [{ answer, axis }, setTurn] = useState({ answer: false, axis: direction })
+  const control = useRef<HTMLButtonElement>(null)
+  const press = useRef<{ x: number; y: number } | null>(null)
+  // Capture the axis only on a flip. Changing the setting keeps the current side still.
+  const flip = () => setTurn(previous => ({ answer: !previous.answer, axis: direction }))
+
+  return (
+    <article className={styles.sheet} data-answer={answer} data-axis={axis} aria-label={deck}>
+      <div className={styles.deck}><Icon size={16} aria-hidden />{deck}</div>
+      <div className={styles.pile}>
+        <div className={styles.space}
+          onPointerDown={event => { press.current = { x: event.clientX, y: event.clientY } }}
+          onClick={event => {
+            const start = press.current
+            press.current = null
+            if ((event.target as Element).closest('button') || !window.getSelection()?.isCollapsed) return
+            // A drag can end in a click even when it didn't select any text.
+            if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return
+            control.current?.focus({ preventScroll: true })
+            flip()
+          }}>
+          <div className={styles.turn} aria-live="polite" aria-atomic="true">
+            {[front, back].map((text, index) => {
+              const hidden = answer !== Boolean(index)
+              const long = text.length > 120
+              return (
+                <div className={styles.face} key={index} inert={hidden} aria-hidden={hidden}>
+                  <div className={styles.top}>
+                    <span>{index === 0 ? 'Question' : 'Answer'}</span>
+                    <Button variant="ghost" aria-label="Bookmark flashcard" aria-pressed={bookmarked}
+                      className={styles.mark} onClick={onBookmark}>
+                      <Bookmark size={20} aria-hidden />
+                    </Button>
+                  </div>
+                  <p className={long ? styles.long : undefined} tabIndex={long ? 0 : undefined}>{text}</p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+      <Button ref={control} className={styles.flip} onClick={flip}>
+        <RotateCw size={16} aria-hidden />
+        <span aria-hidden={answer}>Show answer</span>
+        <span aria-hidden={!answer}>Show question</span>
+      </Button>
+    </article>
+  )
+}
+
+const ratings = {
+  mastery: [
+    { label: 'Not yet', icon: RefreshCw, tone: 'error' },
+    { label: 'Remembered', icon: Check, tone: 'success' },
+  ],
+  recall: [
+    { label: 'Again', icon: RefreshCw, tone: 'error' },
+    { label: 'Hard', icon: Minus, tone: 'warning' },
+    { label: 'Good', icon: Check, tone: 'success' },
+    { label: 'Easy', icon: ChevronsRight, tone: 'blue' },
+  ],
+}
+
+type RatingProps = { mode: keyof typeof ratings; value: string; onRate: (rating: string) => void }
+
+export function RatingControls({ mode, value, onRate }: RatingProps) {
+  const [strikes, setStrikes] = useState<Record<string, number>>({})
+  return (
+    <div role="group" aria-label={mode === 'mastery' ? 'Mastery' : 'Recall'} className={styles.ratings}>
+      {ratings[mode].map(({ label, tone, icon: Icon }) => {
+        const count = strikes[label] ?? 0
+        // RefreshCw is symmetric every half turn. Keep it mounted so interrupted turns continue smoothly.
+        const rotating = Icon === RefreshCw
+        return (
+          <button key={label} type="button" aria-pressed={value === label}
+            style={{ color: 'var(--color-' + tone + ')' }} onClick={() => {
+              setStrikes(previous => ({ ...previous, [label]: (previous[label] ?? 0) + 1 }))
+              onRate(label)
+            }}>
+            <span className={styles.keycap}>
+              <Icon key={rotating ? 'rotate' : count} data-tone={tone} size={20} strokeWidth={2.2} aria-hidden
+                style={rotating ? { rotate: count * 180 + 'deg' } : undefined} />
+              {label}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}

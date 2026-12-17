@@ -1,0 +1,45 @@
+.wrap { display: grid; gap: var(--space-3); }
+.zone {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  border: 1.5px dashed var(--color-control-border);
+  transition: background var(--motion-panel), border-color var(--motion-fast);
+}
+.zone[data-active=true] { background: var(--color-selected); border-color: var(--color-selection-edge); }
+.tile {
+  border-radius: var(--radius-card);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: var(--space-2);
+  background: var(--color-background);
+  transition: translate var(--motion-panel), rotate var(--motion-slide), background-color var(--motion-panel);
+}
+.zone[data-active=true] .tile { background: var(--color-highlight); color: var(--color-petrol); }
+@media (prefers-reduced-motion: no-preference) {
+  .zone[data-active=true] .tile { translate: 0 -5px; rotate: -7deg; }
+  .spin { animation: spin calc(900ms * var(--motion-factor)) linear infinite; }
+}
+@keyframes spin { to { rotate: 1turn; } }
+.wrap small { display: block; font: var(--type-meta); color: var(--color-muted); }
+.zone small { margin-bottom: var(--space-2); }
+.file {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-unit) var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border);
+  font: var(--type-label);
+  animation: arrive var(--motion-panel);
+}
+.file > svg { animation: settle var(--motion-panel); }
+.file > svg { color: var(--color-success); }
+.file[data-invalid=true] :is(svg,small) { color: var(--color-error); }
+.file div { flex: 1; overflow-wrap: anywhere; }
+@keyframes arrive { from { opacity: 0; } }
+@keyframes settle { from { translate: 0 4px; } }

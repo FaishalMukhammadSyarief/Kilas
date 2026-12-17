@@ -1,4 +1,9 @@
-.lab { gap: var(--space-6); }
+.lab {
+  container-type: inline-size;
+  gap: var(--space-6);
+  /* Keep paired specimens together even on wide screens. */
+  --grid-column-min: max(420px, 40%);
+}
 .lab section { container-type: inline-size; }
 
 .masthead {
@@ -61,6 +66,8 @@
   justify-content: center;
   border: 1px solid rgb(36 61 59 / 14%);
 }
+.swatch :global(.lucide-check) path { animation: trace var(--motion-panel); }
+@keyframes trace { from { stroke-dasharray: 26; stroke-dashoffset: 26; } to { stroke-dasharray: 26; stroke-dashoffset: 0; } }
 .swatch svg {
   opacity: 0;
   color: var(--color-petrol);
@@ -126,6 +133,11 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+@property --segment-position {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
 .segments {
   --segment-gap: 2px;
   display: inline-grid;
@@ -142,27 +154,18 @@
   background: var(--color-primary);
   border-radius: 6px;
   box-shadow: var(--shadow-card);
-  transition: transform var(--motion-slide);
+  transform: translateX(calc((100% + var(--segment-gap)) * var(--segment-position)))
+    scaleX(calc(1 + .05 * sin(var(--segment-position) * 180deg)));
+  transition: --segment-position var(--motion-slide);
 }
 .segments:has(label:last-child input:checked)::before {
-  transform: translateX(calc(100% + var(--segment-gap)));
+  --segment-position: 1;
 }
 .segments label:first-child { grid-area: 1 / 1; }
 .segments label:last-child { grid-area: 1 / 2; }
 @container (max-width: 385px) {
   .segments { flex: 1 0 100%; }
 }
-.arrow {
-  display: grid;
-  place-items: center;
-  height: 22px;
-  width: 22px;
-  margin-right: -4px;
-  border-radius: 50%;
-  color: var(--color-petrol);
-  background: var(--color-highlight);
-}
-.saved svg { fill: var(--color-accent); color: var(--color-accent); }
 .deck {
   display: grid;
   justify-items: start;
@@ -171,14 +174,41 @@
   background: var(--color-surface);
   border: var(--border);
   border-radius: var(--radius-card);
+  transition: translate var(--motion-panel), box-shadow var(--motion-panel), border-color var(--motion-fast);
 }
-.deck > span {
+.deck:is(:hover, :focus-visible) {
+  border-color: var(--color-control-border);
+  box-shadow: var(--shadow-lift);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck:is(:hover, :focus-visible):not(:active) { translate: 0 -2px; }
+  .spinner { animation: spin calc(900ms * var(--motion-factor)) linear infinite; }
+}
+@keyframes spin { to { rotate: 1turn; } }
+.deck > span { position: relative; isolation: isolate; }
+.deck > span::before, .deck > span::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-vermilion);
+  transition: rotate var(--motion-spring), translate var(--motion-spring);
+}
+.deck > span::before { background: var(--color-highlight); }
+.deck > span, .deck > span > span {
+  transition: translate var(--motion-spring);
   display: grid;
   place-items: center;
   color: var(--color-petrol);
   width: 40px;
   height: 40px;
   border-radius: var(--radius-control);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck:is(:hover, :focus-visible):not(:active) > span::before { rotate: -10deg; translate: -3px 2px; }
+  .deck:is(:hover, :focus-visible):not(:active) > span::after { rotate: 9deg; translate: 3px 2px; }
+  .deck:is(:hover, :focus-visible):not(:active) > span > span { translate: 0 -2px; }
 }
 .deck small { font: var(--type-small); color: var(--color-muted); }
 

@@ -1,0 +1,22 @@
+.bar, .title, .replay { display: flex; align-items: center; gap: var(--space-3); }
+.bar {
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  font: var(--type-label);
+}
+.title { margin-right: auto; gap: var(--space-2); }
+.title svg { color: var(--color-accent); }
+.replay { --ring-size: 32px; padding-left: var(--space-5); border-left: var(--border); }
+.replay button { min-height: 34px; padding: 4px 12px; }
+@container (max-width: 650px) {
+  .replay { margin-left: auto; border: none; padding: 0; }
+}
+@container (max-width: 380px) {
+  .bar { display: grid; grid-template-columns: auto auto; gap: 8px; padding-inline: var(--space-3); }
+  .title { grid-column: 1 / -1; }
+  .replay { grid-column: 1 / -1; margin: 0; justify-content: space-between; }
+}

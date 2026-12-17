@@ -54,9 +54,16 @@
   --border: 1px solid var(--color-border);
   --shadow-card: 0 2px 3px rgb(28 44 37 / 3%);
   --shadow-float: 0 12px 40px rgb(16 31 26 / 18%);
-  --motion-fast: 140ms ease-out;
-  --motion-slide: 220ms cubic-bezier(.4, 0, .2, 1);
-  --motion-panel: 220ms cubic-bezier(.2, .75, .2, 1);
+  --shadow-lift: 0 5px 12px rgb(16 31 26 / 10%);
+  --motion-factor: var(--preview-factor, 1);
+  --motion-press: calc(80ms * var(--motion-factor)) ease-out;
+  --motion-fast: calc(140ms * var(--motion-factor)) ease-out;
+  --motion-draw: calc(160ms * var(--motion-factor)) ease-out;
+  --motion-pop: calc(280ms * var(--motion-factor)) ease-in-out;
+  --motion-slide: calc(220ms * var(--motion-factor)) cubic-bezier(.4, 0, .2, 1);
+  --motion-panel: calc(220ms * var(--motion-factor)) cubic-bezier(.2, .75, .2, 1);
+  --motion-spring: calc(240ms * var(--motion-factor)) cubic-bezier(.2, .88, .32, 1.18);
+  --motion-celebrate: calc(620ms * var(--motion-factor)) cubic-bezier(.2,.7,.25,1);
 }
 
 :root[data-theme='light'] { color-scheme: light; }
@@ -72,8 +79,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-fast: 0s;
-    --motion-slide: 0s;
-    --motion-panel: 0s;
+    --motion-factor: 0;
   }
 }

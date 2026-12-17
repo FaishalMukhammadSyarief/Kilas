@@ -1,0 +1,223 @@
+/* One reversible angle drives both faces and the response of the stack. */
+@property --kilas-flip {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.sheet {
+  width: min(100%, 580px);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  --axis: 1, 0, 0;
+  --shade: 0deg;
+  --duration: 460ms;
+  --foreshortening: 0;
+  --kilas-flip: 0deg;
+  --lift: sin(var(--kilas-flip));
+  --rise: min(1, 2.6 * var(--lift));
+}
+.sheet[data-answer=true] { --kilas-flip: 180deg; }
+.sheet[data-axis=horizontal] {
+  --axis: 0, 1, 0;
+  --shade: 90deg;
+  --duration: 480ms;
+  --foreshortening: .08;
+}
+.sheet[data-axis=horizontal] .space { perspective: 2000px; }
+.deck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font: var(--type-label);
+}
+.deck svg { color: var(--color-amber); fill: currentColor; }
+.pile {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  margin-bottom: clamp(20px, 4cqi, 32px);
+}
+.pile::before, .pile::after {
+  content: '';
+  position: absolute;
+  inset: 0 2.083%;
+  border-radius: var(--radius-card);
+  translate: 0 calc(clamp(10px, 2cqi, 16px) + 3px * var(--lift));
+  box-shadow: var(--shadow-card);
+}
+.pile::before {
+  background: light-dark(var(--color-highlight), color-mix(in srgb, var(--color-highlight) 80%, var(--color-muted)));
+  rotate: calc(-3deg - 1deg * var(--lift));
+}
+.pile::after {
+  background: light-dark(var(--color-vermilion), color-mix(in srgb, var(--color-vermilion) 84%, var(--color-muted)));
+  rotate: calc(3deg + 1deg * var(--lift));
+}
+.space {
+  position: relative;
+  z-index: 1;
+  perspective: 1500px;
+  cursor: pointer;
+  min-width: 0;
+}
+.turn {
+  display: grid;
+  min-height: clamp(268px, 52cqi, 350px);
+  transform-style: preserve-3d;
+  transform: translateY(calc(-8px * var(--rise)))
+    scale(calc(1 + .01 * var(--rise) - var(--foreshortening) * var(--lift)))
+    rotate3d(var(--axis), calc(-1 * var(--kilas-flip)));
+}
+.face {
+  min-width: 0;
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  padding: 64px clamp(20px, 5cqi, 44px);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  position: relative;
+  backface-visibility: hidden;
+  box-shadow: 0 calc(6px + 9px * var(--lift)) calc(16px + 16px * var(--lift)) rgb(16 31 26 / 16%);
+}
+.face:last-child { transform: rotate3d(var(--axis), 180deg); }
+.face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--shade), rgb(11 24 21 / 22%), transparent);
+  opacity: var(--lift);
+  pointer-events: none;
+}
+.face:last-child::after { rotate: 180deg; }
+.top {
+  position: absolute;
+  inset: var(--space-3) var(--space-4) auto var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: var(--type-meta);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  user-select: none;
+}
+.face:last-child .top { color: var(--color-success); }
+.top .mark { width: 40px; padding: 0; color: var(--color-text); }
+.mark svg { fill: transparent; transition: color var(--motion-fast), fill var(--motion-fast); }
+.mark[aria-pressed=true] svg { color: var(--color-accent); fill: currentColor; }
+.face p {
+  font: 500 clamp(1.25rem, 4cqi, 2.125rem)/1.4 var(--font-display);
+  letter-spacing: -.03em;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: min(100%, 18ch);
+  user-select: text;
+}
+.face .long {
+  max-width: 100%;
+  font: var(--type-body);
+  text-align: left;
+  letter-spacing: normal;
+  text-wrap: wrap;
+  max-height: clamp(164px, 32dvh, 288px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-inline: var(--space-2);
+  cursor: text;
+}
+.sheet .flip {
+  --button-lift: 0px;
+  --compression: 1;
+  display: inline-grid;
+  grid-template-columns: 16px max-content;
+  min-width: 172px;
+  --phase: clamp(-1, 1.4 * cos(var(--kilas-flip)), 1);
+  --shift: 3px;
+}
+.flip svg { rotate: var(--kilas-flip); }
+.flip span {
+  grid-area: 1 / 2;
+  text-align: start;
+  opacity: var(--phase);
+  translate: 0 calc(var(--shift) * (1 - var(--phase)));
+}
+.sheet[data-answer=true] .flip { --shift: -3px; }
+.flip span:last-child {
+  opacity: calc(-1 * var(--phase));
+  translate: 0 calc(-1 * var(--shift) * (1 + var(--phase)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { transition: --kilas-flip calc(var(--duration) * var(--motion-factor)) cubic-bezier(.44, 0, .28, 1); }
+  .space { transition: scale var(--motion-fast); }
+  .space:active:not(:has(button:active, p:active)) { scale: .985; }
+  .mark[aria-pressed=true] svg { animation: pop var(--motion-pop); }
+}
+@keyframes pop { 25% { scale: .84; } 65% { scale: 1.15; } }
+@container (max-width: 670px) {
+  .space { perspective: 2200px; }
+  .top { inset: var(--space-2) var(--space-2) auto var(--space-4); }
+}
+.ratings { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); }
+.ratings button {
+  display: grid;
+  border-radius: var(--radius-card);
+  font: var(--type-label);
+}
+.keycap {
+  --press: calc(100ms * var(--motion-factor)) ease-out;
+  --release: calc(320ms * var(--motion-factor)) cubic-bezier(.22, .8, .32, 1.14);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 82px;
+  padding: var(--space-3) var(--space-unit);
+  pointer-events: none;
+  background: color-mix(in srgb, currentColor 10%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: inherit;
+  transition: translate var(--release), background-color var(--motion-slide);
+}
+.keycap svg { transition: transform var(--motion-slide); }
+.ratings [aria-pressed=true] .keycap {
+  border-color: currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .ratings button:hover .keycap { background-color: color-mix(in srgb, currentColor 16%, var(--color-surface)); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ratings button:hover .keycap { translate: 0 -2px; }
+  .ratings button:hover svg { transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ratings button:enabled:active .keycap {
+    translate: 0 3px;
+    transition: translate var(--press), background-color var(--motion-slide);
+  }
+  .ratings button:active svg { transform: scale(.96); }
+  .keycap [data-tone=error] {
+    transition: transform var(--motion-slide), rotate calc(400ms * var(--motion-factor)) ease-in-out;
+  }
+  .ratings [aria-pressed=true] [data-tone=warning] { animation: compress calc(360ms * var(--motion-factor)) ease-in-out; }
+  .ratings [aria-pressed=true] [data-tone=success] { animation: draw calc(380ms * var(--motion-factor)) ease-in-out; }
+  .ratings [aria-pressed=true] [data-tone=blue] path { animation: advance calc(340ms * var(--motion-factor)) ease-in-out; }
+  .ratings [aria-pressed=true] [data-tone=blue] path:last-child { animation-delay: calc(60ms * var(--motion-factor)); }
+}
+@keyframes compress { 40% { scale: .55 1; } }
+@keyframes draw { from { stroke-dasharray: 24; stroke-dashoffset: -24; } to { stroke-dasharray: 24; stroke-dashoffset: 0; } }
+@keyframes advance { 45% { translate: 3px 0; } }
+@container (max-width: 310px) {
+  .ratings { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}

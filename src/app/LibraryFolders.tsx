@@ -34,10 +34,10 @@ export function LibraryFolders({ folders, onAdd, onNavigate }: FolderPreview & {
       ))}
       {adding && (
         <Dialog title="Add sample folder" onClose={() => setAdding(false)}>
-          <FolderForm onAdd={folder => {
+          {close => <FolderForm onAdd={folder => {
             onAdd(folder)
-            setAdding(false)
-          }} />
+            close()
+          }} />}
         </Dialog>
       )}
     </>
