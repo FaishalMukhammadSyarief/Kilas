@@ -43,7 +43,8 @@ export function validateDeck(deck: { name: string; art: string; folder: string }
   check(validText(deck.name, 60) && icons.some(icon => icon === deck.art) && typeof deck.folder === 'string')
 }
 
-export function validatePair(pair: { front: string; back: string }) {
+export function validatePair(pair: { front: string; back: string; markdown?: boolean }) {
+  check(pair.markdown === undefined || typeof pair.markdown === 'boolean')
   check(validText(pair.front, 4000) && validText(pair.back, 4000))
 }
 

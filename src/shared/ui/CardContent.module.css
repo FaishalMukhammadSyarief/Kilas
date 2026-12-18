@@ -1,0 +1,53 @@
+.plain, .content {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.plain, .content p { white-space: pre-wrap; }
+.content > * { margin: 0; }
+.content > * + * { margin-top: .65em; }
+.content :is(h1, h2, h3, h4, h5, h6) { font: 600 1.1em/1.35 var(--font-display); letter-spacing: -.025em; }
+.content :is(ul, ol) { padding-left: 1.4em; text-align: left; }
+.content li { display: list-item; padding: 0; border: 0; }
+.content li::marker { color: var(--color-accent); }
+.content blockquote { border-inline-start: 3px solid var(--color-highlight); padding-inline-start: .8em; text-align: left; }
+.content hr { border: none; border-top: var(--border); }
+.content a { color: var(--color-blue); text-decoration: underline; text-underline-offset: .15em; }
+.content img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--image-height, 224px);
+  border-radius: var(--radius-control);
+  margin: .4em auto;
+  object-fit: contain;
+}
+.content img:only-child { margin-block: 0; }
+.content code { font: 400 .9em/1.5 var(--font-mono); letter-spacing: 0; }
+.content :not(pre) > code { background: var(--color-hover); padding: .08em .28em; border-radius: 4px; }
+.content pre, .equation {
+  overflow: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+  text-wrap: nowrap;
+}
+.content pre:not(:has(.equation)) {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-dark-background);
+  color: var(--color-cream);
+  white-space: pre;
+  tab-size: 2;
+  font: var(--type-small);
+}
+.equation { display: block; font: 400 1.12rem/1.5 var(--font-body); }
+.inline, .equation { letter-spacing: normal; white-space: normal; }
+.content :global(.katex-display) { margin: .25em 0; }
+.content :global(.katex) { font-size: 1.12em; }
+.missing, .equation[title], .inline[title] { color: var(--color-error); font: var(--type-small); }
+.zoom { display: block; margin: .35em auto; max-width: 100%; cursor: zoom-in; border-radius: var(--radius-control); }
+.zoom:only-child { margin-block: 0; }
+.zoom:hover { outline: var(--border); }
+.expanded { width: 100%; max-height: 75dvh; object-fit: contain; }
+.content:has(pre) img { max-height: min(18dvh, var(--image-height, 144px)); }
+.content pre:has(.equation) { white-space: normal; }

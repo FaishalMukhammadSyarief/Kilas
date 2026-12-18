@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { validateImages } from './media.ts'
 import { db } from './database.ts'
 import { ratings } from '../engine/review.ts'
 import { scopeKey, sessionState } from './queues.ts'
@@ -6,18 +7,18 @@ import { check, checkCount, identifier, nameKey, validDay, validateDeck, validat
 
 async function snapshot() {
   check(db.tables.length === names.length && names.every(name => db.tables.some(table => table.name === name)))
-  const [decks, cards, folders, sessions, history, preferences, logs] = await Promise.all([
+  const [decks, cards, folders, sessions, history, preferences, logs, media] = await Promise.all([
     db.decks.toArray(), db.cards.toArray(), db.folders.toArray(),
-    db.sessions.toArray(), db.history.toArray(), db.preferences.toArray(), db.logs.toArray(),
+    db.sessions.toArray(), db.history.toArray(), db.preferences.toArray(), db.logs.toArray(), db.media.toArray(),
   ])
-  return { decks, cards, folders, sessions, history, preferences, logs }
+  return { decks, cards, folders, sessions, history, preferences, logs, media }
 }
 
 type Tables = Awaited<ReturnType<typeof snapshot>>
-export type Backup = { format: 'kilas-backup-v2'; schema: 3; created: number; tables: Tables }
+export type Backup = { format: 'kilas-backup-v3'; schema: 4; created: number; tables: Tables }
 // The recovery store may contain invalid legacy rows. Its contents are never trusted as restore input.
-export type RecoverySnapshot = { format: 'kilas-recovery-v1'; schema: 3; created: number; tables: Tables }
-const names = ['decks', 'cards', 'folders', 'sessions', 'history', 'preferences', 'logs'] as const
+export type RecoverySnapshot = { format: 'kilas-recovery-v1'; schema: 4; created: number; tables: Tables }
+const names = ['decks', 'cards', 'folders', 'sessions', 'history', 'preferences', 'logs', 'media'] as const
 
 function keys(value: object, allowed: readonly string[]) {
   check(value && typeof value === 'object' && !Array.isArray(value))
@@ -43,8 +44,15 @@ export function parseBackup(text: string): Backup {
     input.schema = 3
     input.format = 'kilas-backup-v2'
   }
+  const beforeMedia = input.format === 'kilas-backup-v2' && input.schema === 3
+  if (beforeMedia) {
+    check(input.tables && !('media' in input.tables))
+    input.tables.media = []
+    input.schema = 4
+    input.format = 'kilas-backup-v3'
+  }
   const file: Backup = input
-  check(file.format === 'kilas-backup-v2' && file.schema === 3)
+  check(file.format === 'kilas-backup-v3' && file.schema === 4)
   timestamp(file.created)
   keys(file.tables, names)
   const { decks, cards, folders, sessions, history, preferences } = file.tables
@@ -58,7 +66,7 @@ export function parseBackup(text: string): Backup {
       identifier(id)
       check(!ids.has(id))
       ids.add(id)
-      if (name !== 'folders' && name !== 'history' && name !== 'logs') {
+      if (name !== 'folders' && name !== 'history' && name !== 'logs' && name !== 'media') {
         check('revision' in row)
         identifier(row.revision)
       }
@@ -85,7 +93,8 @@ export function parseBackup(text: string): Backup {
   const byDeck = new Map(decks.map(d => [d.id, d]))
   const byCard = new Map(cards.map(c => [c.id, c]))
   for (const card of cards) {
-    keys(card, ['id', 'revision', 'deckId', 'front', 'back', 'bookmarked', 'created', 'due', 'interval', ...(legacy ? [] : ['fsrs', 'difficult'])])
+    keys(card, ['id', 'revision', 'deckId', 'front', 'back', 'bookmarked', 'created', 'due', 'interval', ...(legacy ? [] : ['fsrs', 'difficult']),
+      ...(beforeMedia ? [] : ['markdown'])])
     check(byDeck.has(card.deckId) && typeof card.bookmarked === 'boolean')
     validatePair(card)
     timestamp(card.created)
@@ -103,6 +112,12 @@ export function parseBackup(text: string): Backup {
       for (const n of [f.elapsed_days, f.scheduled_days, f.learning_steps, f.reps, f.lapses]) checkCount(n)
       check(f.reps > 0 && f.lapses <= f.reps && f.scheduled_days === card.interval)
     }
+  }
+  for (const media of file.tables.media) {
+    keys(media, ['id', 'images'])
+    const card = byCard.get(media.id)
+    check(card)
+    validateImages(card, media.images)
   }
   for (const row of history) {
     keys(row, ['day', 'count'])
@@ -146,11 +161,12 @@ export function parseBackup(text: string): Backup {
 
 export async function rawSnapshot(): Promise<RecoverySnapshot> {
   const tables = await db.transaction('r', db.tables, snapshot)
-  return { format: 'kilas-recovery-v1', schema: 3, created: Date.now(), tables }
+  return { format: 'kilas-recovery-v1', schema: 4, created: Date.now(), tables }
 }
 
 function validatedCopy(raw: RecoverySnapshot | Backup): Backup {
-  return parseBackup(JSON.stringify({ ...raw, format: Number(raw.schema) === 2 ? 'kilas-backup-v1' : 'kilas-backup-v2' }))
+  const format = { 2: 'kilas-backup-v1', 3: 'kilas-backup-v2', 4: 'kilas-backup-v3' }[raw.schema]
+  return parseBackup(JSON.stringify({ ...raw, format }))
 }
 
 export async function fullBackup(): Promise<Backup> {

@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import { dueNow } from '../engine/schedule.ts'
 import { dayKey } from '../engine/review.ts'
 import type { DeckRecord, Flashcard, Folder, Preferences, ReviewLog, Session } from './model'
+import type { CardMedia } from './media.ts'
 import { starter } from './starter.ts'
 import { eligible, sessionState, validScope } from './queues.ts'
 import { availableName, checkCount, validateDeck, validateFolder, validatePair, validatePreferences } from './validate.ts'
@@ -11,6 +12,7 @@ const db = new Dexie('kilas') as Dexie & {
   cards: Table<Flashcard, string>
   folders: Table<Folder, string>
   sessions: Table<Session, string>
+  media: Table<CardMedia, string>
   logs: Table<ReviewLog, string>
   history: Table<{ day: string; count: number }, string>
   preferences: Table<Preferences, string>
@@ -49,6 +51,9 @@ db.version(2).stores({ sessions: 'id, updated, deckId' }).upgrade(async tx => {
 
 // No synthetic reviews. Existing cards keep their local due day until first graded.
 db.version(3).stores({ logs: 'id, sessionId, cardId, at' })
+
+// Existing cards have no Markdown flag and continue to display literal text.
+db.version(4).stores({ media: 'id' })
 
 db.on('populate', async () => {
   const { decks, cards } = starter()

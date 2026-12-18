@@ -78,6 +78,7 @@
   grid-area: 1 / 1;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   padding: 64px clamp(20px, 5cqi, 44px);
   background: var(--color-surface);
   border: var(--border);
@@ -113,17 +114,22 @@
 .top .mark { width: 40px; padding: 0; color: var(--color-text); }
 .mark svg { fill: transparent; transition: color var(--motion-fast), fill var(--motion-fast); }
 .mark[aria-pressed=true] svg { color: var(--color-accent); fill: currentColor; }
-.face p {
+.face .body {
+  min-width: 0;
+  width: 100%;
+  max-height: clamp(164px, 34dvh, 340px);
+  overflow: auto;
+  scrollbar-width: thin;
   font: 500 clamp(1.25rem, 4cqi, 2.125rem)/1.4 var(--font-display);
   letter-spacing: -.03em;
   text-align: center;
   text-wrap: balance;
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
   max-width: min(100%, 18ch);
   user-select: text;
 }
-.face .long {
+.face .body[data-long] {
   max-width: 100%;
   font: var(--type-body);
   text-align: left;
@@ -228,8 +234,8 @@
 .sheet[data-player=true] .deck { min-width: 0; overflow-wrap: anywhere; }
 .sheet[data-player=true] .turn { min-height: clamp(224px, 40dvh, 350px); }
 .sheet[data-player=true] .face { padding-block: 54px 36px; }
-.sheet[data-player=true] .face p { max-width: min(100%, 25ch); font-size: clamp(1.125rem, 5.2cqi, 1.875rem); }
-.sheet[data-player=true] .face .long { max-width: 100%; font-size: 1rem; }
+.sheet[data-player=true] .face .body { max-width: min(100%, 25ch); font-size: clamp(1.125rem, 5.2cqi, 1.875rem); }
+.sheet[data-player=true] .face .body[data-long] { max-width: 100%; font-size: 1rem; }
 .sheet[data-player=true] .pile { margin-bottom: 24px; }
 .keycap:has(small) { gap: var(--space-unit); padding-block: var(--space-2); min-height: 80px; }
 .keycap small { font: var(--type-meta); }

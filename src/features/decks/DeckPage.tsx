@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, ArrowLeft, Bookmark, Pencil, Plus, Search, Tra
 import { dueNow } from '../../engine/schedule'
 import { bookmarkCard, deleteCard } from '../../data/records'
 import type { Flashcard } from '../../data/model'
+import { CardContent } from '../../shared/ui/CardContent'
 import { ActionMenu } from '../../shared/ui/ActionMenu'
 import { Button, Dropdown, IconButton, Input } from '../../shared/ui/Controls'
 import { DeckIcon } from '../../shared/ui/Deck'
@@ -86,8 +87,8 @@ export function DeckPage() {
               <li key={card.id}>
                 <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
                 <div className={styles.copy}>
-                  <strong>{card.front}</strong>
-                  <p>{card.back}</p>
+                  <CardContent text={card.front} markdown={card.markdown} cardId={card.id}/>
+                  <CardContent text={card.back} markdown={card.markdown} cardId={card.id}/>
                 </div>
                 {!deck.archived && <>
                   <span className={styles.due} data-due={dueNow(card, today, now)}>
@@ -124,7 +125,7 @@ export function DeckPage() {
         setDeleteFailed(false)
       }}>
         {close => <>
-          <p className={styles.preview}>{removing.front}</p>
+          <div className={styles.preview}><CardContent text={removing.front} markdown={removing.markdown} cardId={removing.id}/></div>
           <p>This permanently removes the card and its review schedule.</p>
           {deleteFailed && <p role="alert">Could not delete. Check the latest card and try again.</p>}
           <div className={styles.buttons}>

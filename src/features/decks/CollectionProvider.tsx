@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addFolder, toggleDeck } from '../../data/records'
 import type { DeckRecord } from '../../data/model'
@@ -14,8 +14,14 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now)
   const data = useLiveQuery(() => readCollection(dayKey(0, new Date(now)), now).catch(() => null), [now])
   const [panel, setPanel] = useState<DeckPanel>()
-  const [notice, setNotice] = useState<Notice & { id: number }>()
+  const { key, pathname } = useLocation()
+  const [notice, setNotice] = useState<Notice & { id: number; page: string }>()
+  // An editor confirmation must not cover the next screen's study controls.
+  if (notice && notice.page !== key && pathname.startsWith('/study')) setNotice(undefined)
   const serial = useRef(0)
+  const notify = useCallback((next: Notice) => {
+    setNotice({ ...next, id: ++serial.current, page: key })
+  }, [key])
   const navigate = useNavigate()
   const theme = data?.preferences.theme
 
@@ -43,10 +49,6 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
       <button onClick={() => location.reload()}>Try again</button>
     </main>
   )
-
-  function notify(next: Notice) {
-    setNotice({ ...next, id: ++serial.current })
-  }
 
   async function save(write: Promise<unknown>, success?: Notice) {
     try {

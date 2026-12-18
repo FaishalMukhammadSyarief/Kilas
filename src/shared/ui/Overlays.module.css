@@ -8,6 +8,7 @@
   width: min(440px, 100% - var(--space-8));
   max-height: calc(100dvh - var(--space-8));
 }
+.dialog[data-wide] { width: min(920px, 100% - var(--space-8)); }
 .dialog::backdrop, .drawer::backdrop { background: var(--color-scrim); }
 .drawer {
   margin: var(--space-4);

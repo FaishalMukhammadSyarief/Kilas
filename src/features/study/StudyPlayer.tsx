@@ -30,6 +30,7 @@ function FreeControls({ session }: { session: Session }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key === 'r') void move('reverse')
       if (single) return
@@ -81,6 +82,7 @@ function Round({ session, deck, card, remember }: {
   useEffect(() => {
     if (free || !answer || selected) return
     function shortcut(event: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (event.repeat || event.metaKey || event.altKey || event.ctrlKey) return
       const choices: readonly Rating[] = practice ? ['Again', 'Good'] : ratings
       const label = choices[Number(event.key) - 1]
@@ -93,7 +95,7 @@ function Round({ session, deck, card, remember }: {
   return (
     <section className={styles.round} data-saving={!!selected} aria-label="Flashcard">
       <FlashcardSurface direction={preferences.direction} deck={deck.name} icon={artwork[deck.art].icon}
-        front={card.front} back={card.back} reversed={session.reversed} bookmarked={card.bookmarked} onFlip={setAnswer}
+        front={card.front} back={card.back} cardId={card.id} markdown={card.markdown} reversed={session.reversed} bookmarked={card.bookmarked} onFlip={setAnswer}
         onBookmark={() => save(bookmarkCard(card))} />
       <div className={styles.response}>
         {free ? <FreeControls session={session}/> : answer ? <>
@@ -136,6 +138,7 @@ export function StudyPlayer() {
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [id, card?.id])
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') navigate(returnTo, { replace: true })
       if (canUndo && !e.repeat && e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey) {
         e.preventDefault()

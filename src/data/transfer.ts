@@ -1,9 +1,11 @@
+import { validateImages, type CardMedia } from './media.ts'
 import { db } from './database.ts'
 import { availableName, check, identifier, nameKey, validDay, validText, validateDeck, validatePair } from './validate.ts'
 import type { DeckRecord, Flashcard } from './model'
 
 export function exportDecks() {
-  return db.transaction('r', db.decks, db.cards, db.folders, async () => {
+  return db.transaction('r', db.decks, db.cards, db.folders, db.media, async () => {
+    const media = new Map((await db.media.toArray()).map(m => [m.id, m.images]))
     const folders = await db.folders.toArray()
     const cards = await db.cards.orderBy('created').toArray()
     const decks = await db.decks.orderBy('created').toArray()
@@ -12,8 +14,8 @@ export function exportDecks() {
       decks: decks.map(deck => ({
         name: deck.name, art: deck.art, archived: deck.archived, bookmarked: deck.bookmarked,
         folder: folders.find(folder => folder.id === deck.folder)?.name ?? '',
-        cards: cards.filter(card => card.deckId === deck.id).map(({ front, back, interval, due, bookmarked }) =>
-          ({ front, back, interval, due, bookmarked })),
+        cards: cards.filter(card => card.deckId === deck.id).map(({ id, front, back, interval, due, bookmarked, markdown }) =>
+          ({ front, back, interval, due, bookmarked, markdown, images: media.get(id) })),
       })),
     }
   })
@@ -25,6 +27,7 @@ export function parseExport(text: string, icons: string[]) {
   if (input?.format !== 'kilas-decks-v1' || !Array.isArray(input.decks) || !input.decks.length) throw new Error()
   const decks: DeckRecord[] = []
   const cards: Flashcard[] = []
+  const media: CardMedia[] = []
   const now = Date.now()
   for (const item of input.decks) {
     if (!validText(item.name, 60) || !Array.isArray(item.cards) || !icons.includes(item.art)
@@ -37,15 +40,21 @@ export function parseExport(text: string, icons: string[]) {
       if (!validText(card.front, 4000) || !validText(card.back, 4000) ||
         !Number.isInteger(card.interval) || card.interval < 0 || card.interval > 36500 ||
         typeof card.bookmarked !== 'boolean' || !validDay(card.due)) throw new Error()
-      cards.push({ revision: crypto.randomUUID(), id: crypto.randomUUID(), deckId: id, front: card.front, back: card.back,
+      validatePair(card)
+      const cardId = crypto.randomUUID()
+      if (card.images !== undefined) {
+        validateImages(card, card.images)
+        media.push({ id: cardId, images: card.images })
+      }
+      cards.push({ revision: crypto.randomUUID(), id: cardId, deckId: id, markdown: card.markdown, front: card.front, back: card.back,
         interval: card.interval, due: card.due, bookmarked: card.bookmarked === true, created: now + cards.length })
     }
   }
-  return { decks, cards }
+  return { decks, cards, media }
 }
 
-export function importDecks({ decks, cards }: ReturnType<typeof parseExport>) {
-  return db.transaction('rw', db.folders, db.decks, db.cards, async () => {
+export function importDecks({ decks, cards, media = [] }: ReturnType<typeof parseExport>) {
+  return db.transaction('rw', db.folders, db.decks, db.cards, db.media, async () => {
     const ids = new Set(decks.map(d => d.id))
     check(ids.size === decks.length && decks.length > 0)
     for (const card of cards) {
@@ -74,5 +83,12 @@ export function importDecks({ decks, cards }: ReturnType<typeof parseExport>) {
       await db.decks.add({ ...deck, name, folder: folders.get(folder) ?? '' })
     }
     await db.cards.bulkAdd(cards)
+    const byId = new Map(cards.map(card => [card.id, card]))
+    for (const item of media) {
+      const card = byId.get(item.id)
+      check(card)
+      validateImages(card, item.images)
+    }
+    await db.media.bulkAdd(media)
   })
 }

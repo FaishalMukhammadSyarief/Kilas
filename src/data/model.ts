@@ -21,6 +21,7 @@ export type Flashcard = {
   id: string
   revision: string
   deckId: string
+  markdown?: boolean
   front: string
   back: string
   bookmarked: boolean

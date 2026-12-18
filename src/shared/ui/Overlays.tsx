@@ -6,12 +6,13 @@ type DialogProps = {
   title: ReactNode
   children: ReactNode | ((close: () => void) => ReactNode)
   onClose: () => void
+  wide?: boolean
   drawer?: boolean
   canDismiss?: () => boolean
 }
 
 // Mount only while open. The browser manages inert content and focus restoration.
-export function Dialog({ title, children, onClose, drawer, canDismiss }: DialogProps) {
+export function Dialog({ title, children, onClose, drawer, wide, canDismiss }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [closing, setClosing] = useState(false)
@@ -40,6 +41,7 @@ export function Dialog({ title, children, onClose, drawer, canDismiss }: DialogP
       ref={ref}
       className={drawer ? styles.drawer : styles.dialog}
       aria-labelledby={heading}
+      data-wide={wide || undefined}
       data-closing={closing || undefined}
       onSubmitCapture={event => {
         if (!closing) return

@@ -1,0 +1,69 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.source, .preview { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr; gap: var(--space-2); }
+.heading, .tools, .preview > span {
+  display: flex;
+  align-items: center;
+}
+.heading { justify-content: space-between; flex-wrap: wrap; gap: 4px; min-height: 32px; }
+.heading label { font: var(--type-label); }
+.tools { gap: 2px; flex-wrap: wrap; }
+.tools button { min-height: 32px; width: 32px; padding: 0; color: var(--color-muted); }
+.tools button:hover { color: var(--color-text); background: var(--color-selected); }
+.tools button svg { width: 17px; height: 17px; }
+.source textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 124px;
+  background: transparent;
+  font: var(--type-body);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  transition: border-color var(--motion-slide), box-shadow var(--motion-slide);
+}
+.source textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 5px var(--color-hover); }
+.source textarea::placeholder { color: var(--color-muted); }
+.source p { font: var(--type-small); }
+.source [role=alert] { color: var(--color-error); }
+.preview > span {
+  gap: var(--space-2);
+  min-height: 32px;
+  font: var(--type-meta);
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.paper {
+  min-height: 124px;
+  max-height: 236px;
+  overflow: auto;
+  scrollbar-width: thin;
+  text-align: center;
+  padding: var(--space-4);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: safe center;
+  font: 500 1.1rem/1.5 var(--font-display);
+  --image-height: 160px;
+}
+.paper > span { color: var(--color-muted); font: var(--type-small); }
+@media (max-width: 760px) {
+  .field { grid-template-columns: minmax(0,1fr); gap: var(--space-2); }
+  .preview > span { display: none; }
+  .paper { min-height: 64px; max-height: 180px; padding: var(--space-3); font-size: 1rem; }
+  .source textarea { min-height: 90px; height: 96px; }
+  .tools { gap: 0; }
+}
+@media (max-width: 420px) {
+  .heading { flex-direction: column; align-items: start; }
+}
+@media (max-width: 385px) {
+  .tools button { width: 30px; }
+}

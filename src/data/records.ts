@@ -1,6 +1,7 @@
 import { dayKey } from '../engine/review.ts'
 import { db } from './database.ts'
 import type { DeckRecord, Flashcard, Folder, Preferences } from './model.ts'
+import { validateImages, type Images } from './media.ts'
 import { updateQueues } from './sessions.ts'
 import { check, current, identifier, nameKey, validateDeck, validateFolder, validatePair, validatePreferences } from './validate.ts'
 
@@ -56,12 +57,25 @@ async function writableCard(original: Flashcard) {
   return card
 }
 
-type Pair = Pick<Flashcard, 'front' | 'back'>
+export type Pair = Pick<Flashcard, 'front' | 'back' | 'markdown'> & { images?: Images }
+
+function content(pair: Pair) {
+  validatePair(pair)
+  return { front: pair.front.trim(), back: pair.back.trim(), markdown: pair.markdown }
+}
+
+async function writeImages(id: string, pair: Pair) {
+  const images = pair.images ?? {}
+  validateImages(pair, images)
+  if (Object.keys(images).length) await db.media.put({ id, images })
+  else await db.media.delete(id)
+}
 export function editCard(original: Flashcard, pair: Pair) {
-  return db.transaction('rw', db.cards, db.decks, db.sessions, async () => {
-    validatePair(pair)
+  return db.transaction('rw', db.cards, db.decks, db.sessions, db.media, async () => {
     const card = await writableCard(original)
-    await db.cards.put({ ...card, front: pair.front.trim(), back: pair.back.trim(), revision: crypto.randomUUID() })
+    const next = { ...card, ...content(pair), revision: crypto.randomUUID() }
+    await db.cards.put(next)
+    await writeImages(card.id, pair)
     await updateQueues(new Set([card.id]), 'edit')
   })
 }
@@ -75,26 +89,28 @@ export function bookmarkCard(original: Flashcard) {
 }
 
 export function deleteCard(original: Flashcard) {
-  return db.transaction('rw', db.cards, db.decks, db.sessions, async () => {
+  return db.transaction('rw', db.cards, db.decks, db.sessions, db.media, async () => {
     const card = await writableCard(original)
     await db.cards.delete(card.id)
+    await db.media.delete(card.id)
     await updateQueues(new Set([card.id]), 'remove')
   })
 }
 
 export function addCards(deckId: string, pairs: Pair[], revision: string) {
-  return db.transaction('rw', db.cards, db.decks, async () => {
+  return db.transaction('rw', db.cards, db.decks, db.media, async () => {
     const deck = await db.decks.get(deckId)
     check(deck && revision && deck.revision === revision && !deck.archived && pairs.length)
     const now = new Date()
     const due = dayKey(0, now)
-    await db.cards.bulkAdd(pairs.map((pair, index) => {
-      validatePair(pair)
-      return {
-        front: pair.front.trim(), back: pair.back.trim(), deckId, id: crypto.randomUUID(),
-        revision: crypto.randomUUID(), created: now.getTime() + index, bookmarked: false, due, interval: 0,
-      }
+    const cards = pairs.map((pair, index) => ({
+      ...content(pair), deckId, id: crypto.randomUUID(),
+      revision: crypto.randomUUID(), created: now.getTime() + index, bookmarked: false, due, interval: 0,
     }))
+    await db.cards.bulkAdd(cards)
+    for (const [i, pair] of pairs.entries()) {
+      if (pair.images !== undefined) await writeImages(cards[i].id, pair)
+    }
   })
 }
 

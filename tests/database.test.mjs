@@ -162,7 +162,7 @@ test('backup round trip preserves every table and identity, retaining the pre-re
     restored.tables[name].forEach((row, i) => assert.notEqual(row.revision, original.tables[name][i].revision))
   }
   assert.deepEqual((await recoveryCopy()).tables, before.tables)
-  assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-backup-v2')
+  assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-backup-v3')
   assert.equal((await session()).id, original.tables.sessions[0].id)
 })
 
@@ -220,7 +220,7 @@ test('v1 migration retains identities, progress, history and separate duplicate 
   old.close()
   await db.open()
   const { tables } = await fullBackup()
-  assert.equal(db.verno, 3)
+  assert.equal(db.verno, 4)
   assert.equal(tables.decks.length, 1)
   assert.equal(tables.decks[0].folder, 'b')
   assert.equal(tables.folders[1].name, 'school (2)')
@@ -286,7 +286,7 @@ test('invalid local data has a raw recovery path but is never a validated restor
   assert.deepEqual((await recoveryCopy()).tables, preview.tables)
   assert.equal(recoveryFile(await recoveryCopy()).format, 'kilas-recovery-v1')
   assert.equal((await fullBackup()).tables.cards.length, good.tables.cards.length)
-  assert.equal(recoveryFile(await rawSnapshot()).format, 'kilas-backup-v2')
+  assert.equal(recoveryFile(await rawSnapshot()).format, 'kilas-backup-v3')
 })
 
 test('restoring identical data rejects pre-restore edits, new cards, Undo and ratings', async () => {
@@ -406,6 +406,7 @@ test('legacy backup keeps dates, identity and daily totals without synthetic rev
   const legacy = globalThis.structuredClone(original)
   legacy.format = 'kilas-backup-v1'
   legacy.schema = 2
+  delete legacy.tables.media
   delete legacy.tables.logs
   legacy.tables.cards[0].interval = 15
   legacy.tables.cards[0].due = dayKey(15)

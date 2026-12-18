@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Check, ChevronsRight, Minus, RefreshCw, RotateCw, type LucideIcon } from 'lucide-react'
+import { CardContent } from './CardContent'
 import { Button } from './Controls'
 import styles from './Study.module.css'
 
@@ -9,6 +10,8 @@ type SurfaceProps = {
   direction?: FlipDirection
   deck: string
   icon: LucideIcon
+  cardId?: string
+  markdown?: boolean
   reversed?: boolean
   front: string
   back: string
@@ -17,7 +20,7 @@ type SurfaceProps = {
   onFlip?: (answer: boolean) => void
 }
 
-export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, reversed = false, bookmarked, onBookmark, onFlip }: SurfaceProps) {
+export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, cardId, markdown, reversed = false, bookmarked, onBookmark, onFlip }: SurfaceProps) {
   const faces = reversed ? [back, front] : [front, back]
   const [{ answer, axis }, setTurn] = useState({ answer: false, axis: direction })
   const control = useRef<HTMLButtonElement>(null)
@@ -31,8 +34,9 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
   useEffect(() => {
     if (!onFlip) return
     function shortcut(event: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.target instanceof HTMLElement && event.target.closest('button, input, select, textarea, p')) return
+      if (event.target instanceof HTMLElement && event.target.closest('button, input, select, textarea, a, [tabindex="0"]:not(button)')) return
       event.preventDefault()
       if (!event.repeat) control.current?.click()
     }
@@ -49,7 +53,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
           onClick={event => {
             const start = press.current
             press.current = null
-            if ((event.target as Element).closest('button') || !window.getSelection()?.isCollapsed) return
+            if (!event.currentTarget.contains(event.target as Node) || (event.target as Element).closest('button, a') || !window.getSelection()?.isCollapsed) return
             // A drag can end in a click even when it didn't select any text.
             if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return
             control.current?.focus({ preventScroll: true })
@@ -58,7 +62,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
           <div className={styles.turn} aria-live="polite" aria-atomic="true">
             {faces.map((text, index) => {
               const hidden = answer !== Boolean(index)
-              const long = text.length > 120 || text.split('\n').length > 5
+              const long = text.length > 120 || text.split('\n').length > 5 || (markdown && /\x60{3}|^[-*] /m.test(text))
               return (
                 <div className={styles.face} key={index} inert={hidden} aria-hidden={hidden}>
                   <div className={styles.top}>
@@ -68,7 +72,9 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
                       <Bookmark size={20} aria-hidden />
                     </Button>
                   </div>
-                  <p className={long ? styles.long : undefined} tabIndex={long ? 0 : undefined}>{text}</p>
+                  <div className={styles.body} data-long={long || undefined} tabIndex={long || markdown ? 0 : undefined}>
+                    <CardContent text={text} markdown={markdown} cardId={cardId}/>
+                  </div>
                 </div>
               )
             })}
