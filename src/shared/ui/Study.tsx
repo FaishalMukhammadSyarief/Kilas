@@ -1,3 +1,4 @@
+import { playSound } from '../sound/sound'
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Check, ChevronsRight, Minus, RefreshCw, RotateCw, type LucideIcon } from 'lucide-react'
 import { CardContent } from './CardContent'
@@ -27,6 +28,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
   const press = useRef<{ x: number; y: number } | null>(null)
   // Capture the axis only on a flip. Changing the setting keeps the current side still.
   const flip = () => {
+    playSound(answer ? 'back' : 'flip')
     setTurn({ answer: !answer, axis: direction })
     onFlip?.(!answer)
   }

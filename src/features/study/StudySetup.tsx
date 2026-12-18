@@ -1,3 +1,4 @@
+import { playSound, prepareSound } from '../../shared/sound/sound'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bookmark, Check, Clock3, Layers, Library, Play, Shuffle, Zap, X } from 'lucide-react'
@@ -53,11 +54,14 @@ export function StudySetup() {
 
   async function start() {
     if (!valid || busy) return
+    const sound = prepareSound()
     setBusy(true)
     try {
       const id = await begin(mode, deckId, { size: limit, selection, shuffle, replace: confirm })
-      if (id) navigate('/study/' + id, { replace: true })
-      else notify({ tone: 'archive', message: 'No matching cards are available now.' })
+      if (id) {
+        sound?.('page')
+        navigate('/study/' + id, { replace: true })
+      } else notify({ tone: 'archive', message: 'No matching cards are available now.' })
     } catch {
       notify({ tone: 'error', message: 'Could not start. Check the latest session and try again.' })
     } finally {
@@ -84,7 +88,11 @@ export function StudySetup() {
         </Link>)}
       </div>}
       <div className={styles.modes} role="group" aria-label="Learning mode">
-        {modes.map(m => <button key={m.id} aria-pressed={m.id === mode} onClick={() => { setMode(m.id); setSize('all') }}>
+        {modes.map(m => <button key={m.id} aria-pressed={m.id === mode} onClick={() => {
+          if (mode !== m.id) playSound('detent')
+          setMode(m.id)
+          setSize('all')
+        }}>
           <ModeArt mode={m.id}/>
           <span><strong>{m.title}</strong>{m.copy}</span>
           <i>{m.id === mode && <Check size={14} strokeWidth={3}/>}</i>

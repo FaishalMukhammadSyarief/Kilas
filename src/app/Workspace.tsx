@@ -1,3 +1,4 @@
+import { playSound } from '../shared/sound/sound'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { Menu } from 'lucide-react'
@@ -75,6 +76,7 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   const [drawer, setDrawer] = useState(false)
 
   function changeMode(next: Mode) {
+    playSound('detent')
     setMode(next)
     try {
       localStorage.setItem(sidebarKey, next)

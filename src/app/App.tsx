@@ -1,4 +1,5 @@
-import { lazy } from 'react'
+import { lazy, useEffect } from 'react'
+import { installSoundInteractions } from '../shared/sound/interactions'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { Workspace } from './Workspace'
 import { CollectionProvider } from '../features/decks/CollectionProvider'
@@ -13,6 +14,7 @@ import { Library } from '../features/library/Library'
 const DesignLab = import.meta.env.DEV ? lazy(() => import('../features/design-lab/DesignLab')) : null
 
 export function App() {
+  useEffect(installSoundInteractions, [])
   return (
     <BrowserRouter>
       <CollectionProvider>

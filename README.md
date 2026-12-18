@@ -24,6 +24,7 @@ Open [Today](http://127.0.0.1:5279/today). Keep the same browser profile, hostna
 - **Spaced Repetition** takes due cards only. Flip with Space, then use 1–4 for Again, Hard, Good or Easy. The hints come from FSRS. Each rating counts toward the daily goal. Even a short delay like one minute means the card leaves this session and becomes available again when due.
 - **Difficult** includes cards last rated Again, Hard or Not yet. Choose **Bookmarked** to study saved cards.
 - Press Z to undo the latest rating while the player remains open, including on the summary screen. Escape or Exit pauses a session. Resume from Today, a deck or its setup screen.
+- **Settings → Sound effects** previews the completion sound and adjusts volume. Card hovers are silent. Card flips play a quiet whoosh, and finishing a session plays a short musical theme. Use the speaker in the player for quick mute. Sound starts enabled at 40% and stays local to this browser.
 - Settings controls theme, daily goal and flip direction. Reopen the same editor in the same tab to recover a draft after navigation or reload. Draft recovery depends on session storage. If a deck changed, check the destination and choose **Use current deck** before saving new cards. For a conflicting edit, copy the draft before reopening the latest card.
 
 ## Card content
@@ -36,7 +37,7 @@ Open [Today](http://127.0.0.1:5279/today). Keep the same browser profile, hostna
 ## Transfer and recovery
 
 - **Settings → Collection transfer** uses `kilas-decks-v1`. Import creates separate copies and preserves existing decks. Folder names match after trimming, Unicode normalization and lowercasing. This portable format carries text, formatting, local images, due day and interval. Use full backups for precise FSRS times, memory state and logs.
-- **Settings → Full backup → Back up** downloads `kilas-backup-v3`. This includes decks, cards with FSRS state, local images, folders, sessions, daily history, review logs and preferences with their IDs. Keep the plain JSON file private and outside the browser. The sidebar preference and unsaved drafts are outside IndexedDB.
+- **Settings → Full backup → Back up** downloads `kilas-backup-v3`. This includes decks, cards with FSRS state, local images, folders, sessions, daily history, review logs and preferences with their IDs. Keep the plain JSON file private and outside the browser. Sidebar and sound preferences and unsaved drafts are outside IndexedDB.
 - **Restore** validates the file and previews its contents. **Replace data** replaces all eight tables. Older v1 and v2 backups are accepted. Legacy due dates and intervals stay in place until the next scheduled rating starts FSRS. Older sessions have no detailed rating logs. If the collection changes during preview, reopen the file. After success, use **Download pre-restore copy** to recover the previous collection. Local recovery holds one copy until the next successful restore or site data removal. Restore preserves IDs and invalidates pending edits and ratings from earlier tabs.
 - If local records are invalid, **Back up** downloads a `kilas-recovery-v1` snapshot for manual recovery. Keep this file. Only validated full backups can be restored. The same controls appear if the collection cannot load. After replacing invalid data, use **Download raw pre-restore data** to save the previous records.
 

@@ -12,6 +12,16 @@ Kilas stands for Knowledge through Interactive Learning and Active Study. The **
 - Soft Editorial geometry uses a 4 px grid. Page padding is 32 px at 1024 px and up, 24 px at 768–1023 px and 16 px below 768 px. Controls use 8 px corners and cards use 12 px.
 - Use a fine border and low shadow for cards. Reserve floating elevation for overlays. Controls transition over 140 ms and panel changes over 220 ms. Reduced motion disables decorative transitions and animations, including spinner rotation. Focus outlines appear immediately. Inputs add a soft ring and validation text fades in over 4 px.
 
+## Sound
+
+Button activation gets a short, dry click. An action with dedicated feedback takes priority, including writes that wait for confirmation. Hover, scrolling, page loads and typing stay quiet.
+
+Card turns in either direction use a soft 356 ms whoosh. Ratings vary the damping of the same impact. The last accepted rating or Free Review finish plays a 3.24 s musical cue in place of the usual tap. Every action still has visual feedback.
+
+`src/shared/sound/` caches Web Audio buffers on demand. The service worker precaches the two local study WAV files. Start audio from a user gesture and use `prepareSound()` before async work so the cue can wait for success. Settings and the player share the browser-local mute preference. The preview plays the completion sound.
+
+Use the card flip as the quiet reference. `src/shared/sound/mix.ts` adjusts each cue in decibels before applying the user's volume, including mid-playback changes. Check short attacks and sustained levels when adjusting the mix. See [study clip credits](../src/shared/sound/audio/CREDITS.md).
+
 ## Motion preview
 
 In Design Lab, choose 1×, 0.5× or 0.25×. Replay runs the completion example next to the button. Reduced motion takes precedence over speed and respects the system setting. The preview resets on leaving the lab.

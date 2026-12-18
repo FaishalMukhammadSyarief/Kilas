@@ -1,3 +1,4 @@
+import type { Cue } from '../../shared/sound/tones'
 import { createContext, useContext } from 'react'
 import type { readCollection } from '../../data/database'
 import type { Folder } from '../../data/model'
@@ -12,7 +13,7 @@ export type Collection = Awaited<ReturnType<typeof readCollection>> & {
   bookmark: (deck: Deck) => void
   archive: (deck: Deck) => void
   notify: (notice: Notice) => void
-  save: (write: Promise<unknown>, notice?: Notice) => Promise<boolean>
+  save: (write: Promise<unknown>, notice?: Notice, cue?: Cue) => Promise<boolean>
 }
 
 export const CollectionContext = createContext<Collection | null>(null)

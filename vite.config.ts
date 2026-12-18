@@ -24,7 +24,7 @@ export default defineConfig({
       enforce: 'post',
       generateBundle(_, bundle) {
         const worker = readFileSync(new URL('./src/app/offline.js', import.meta.url), 'utf8')
-        const assets = Object.keys(bundle).filter(name => /\.(js|css|woff2)$/.test(name))
+        const assets = Object.keys(bundle).filter(name => /\.(js|css|woff2|wav)$/.test(name))
         const files = JSON.stringify(['/index.html', '/kilas.svg', ...assets.map(name => '/' + name)])
         const version = createHash('sha256').update(files + worker).digest('hex').slice(0, 16)
         this.emitFile({ type: 'asset', fileName: 'sw.js',

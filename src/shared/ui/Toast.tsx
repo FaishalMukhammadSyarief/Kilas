@@ -1,3 +1,4 @@
+import { prepareSound } from '../sound/sound'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Archive, CircleAlert, CircleCheck, Undo2, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -78,9 +79,11 @@ export function Toast({ id, message, tone = 'success', undo, onDismiss }: Notice
           {failed ? 'Could not undo. Check the latest changes.' : restored ? 'Action undone.' : message}
         </span>
         {undo && !restored && !failed && <button type="button" disabled={pending || closing} onClick={async () => {
+          const sound = prepareSound()
           setPendingId(id)
           try {
             await undo()
+            sound?.('undo')
             setRestoredId(id)
           } catch {
             setFailedId(id)

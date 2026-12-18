@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ArrowUpRight, CircleHelp, FlipVertical2, Monitor, Moon, Sun, SunMoon, Target } from 'lucide-react'
+import { ArrowUpRight, CircleHelp, FlipVertical2, Monitor, Moon, Sun, SunMoon, Target, Volume2, VolumeX, Play } from 'lucide-react'
 import { changePreferences } from '../../data/records'
 import { goals, type Preferences } from '../../data/model'
-import { Button, Dropdown } from '../../shared/ui/Controls'
+import { playSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
+import { Button, Choice, Dropdown } from '../../shared/ui/Controls'
 import { Card } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useCollection } from '../decks/collection'
@@ -12,6 +13,32 @@ import { Transfer } from './Transfer'
 import styles from './Settings.module.css'
 
 const themes = { light: Sun, dark: Moon, system: Monitor }
+
+function SoundSettings() {
+  const { enabled, volume } = useSoundSettings()
+  return (
+    <div className={styles.row}>
+      <span className={styles.icon}>{enabled ? <Volume2 size={22} /> : <VolumeX size={22} />}</span>
+      <div>
+        <h2>Sound effects</h2>
+        <p>Hear subtle clicks, card movements and study feedback.</p>
+        <label className={styles.volume}>
+          <input type="range" aria-label="Effects volume" min={1} max={100} value={volume}
+            aria-valuetext={volume + '%'} disabled={!enabled}
+            onChange={event => setSoundSettings({ volume: event.target.valueAsNumber })} />
+          <span>{volume}%</span>
+        </label>
+      </div>
+      <div className={styles.sound}>
+        <Choice type="switch" label="" aria-label="Sound effects" checked={enabled}
+          onChange={event => setSoundSettings({ enabled: event.target.checked })} />
+        <Button variant="secondary" disabled={!enabled} onClick={() => playSound('complete')}>
+          <Play size={15} aria-hidden />Preview
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export function Settings() {
   const [about, setAbout] = useState(false)
@@ -48,6 +75,7 @@ export function Settings() {
             <option value="vertical">Vertical</option><option value="horizontal">Horizontal</option>
           </Dropdown>
         </div>
+        <SoundSettings />
         <Transfer />
         <BackupSettings notify={notify} />
         <div className={styles.row}>

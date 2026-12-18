@@ -97,7 +97,7 @@ export function DeckPage() {
                   </span>
                   <div className={styles.actions}>
                     <IconButton label="Bookmark card" aria-label={'Bookmark card ' + (index + 1)} icon={Bookmark} aria-pressed={card.bookmarked}
-                      onClick={() => save(bookmarkCard(card))} />
+                      onClick={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
                     <ActionMenu label={'Card options ' + (index + 1)} actions={[
                       { label: 'Edit card', icon: Pencil, run: () => setEditor(card) },
                       { label: 'Delete card', icon: Trash2, danger: true, run: () => setRemoving(card) },

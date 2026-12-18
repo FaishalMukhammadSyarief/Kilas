@@ -1,3 +1,4 @@
+import { playSound } from '../../shared/sound/sound'
 import { useState } from 'react'
 import { ArrowLeftRight, ArrowUpDown, Minus, Plus, RotateCcw, Zap } from 'lucide-react'
 import { Button, Choice, Dropdown, IconButton } from '../../shared/ui/Controls'
@@ -46,7 +47,10 @@ export function SurfaceLab() {
       </div>
       <div className={study.stage}>
         <FlashcardSurface key={index} direction={direction} deck="Electric circuits" icon={Zap} {...examples[index]} bookmarked={bookmarked}
-          onBookmark={() => setSaved(bookmarked ? saved.filter(id => id !== index) : [...saved, index])} />
+          onBookmark={() => {
+            playSound(bookmarked ? 'unmark' : 'bookmark')
+            setSaved(bookmarked ? saved.filter(id => id !== index) : [...saved, index])
+          }} />
       </div>
     </Card>
   )
@@ -54,14 +58,20 @@ export function SurfaceLab() {
 
 export function RatingLab() {
   const [rating, setRating] = useState('')
+  function preview(label: string) {
+    setRating(label)
+    if (label === 'Remembered' || label === 'Good') playSound('Good')
+    else if (label === 'Hard' || label === 'Easy') playSound(label)
+    else playSound('Again')
+  }
   return (
     <Card>
       <div className={styles.heading}><h2>Rating controls</h2></div>
       <Stack>
         <p className={study.label}>Mastery</p>
-        <RatingControls mode="mastery" value={rating} onRate={setRating} />
+        <RatingControls mode="mastery" value={rating} onRate={preview} />
         <p className={study.label}>Spaced repetition</p>
-        <RatingControls mode="recall" value={rating} onRate={setRating} />
+        <RatingControls mode="recall" value={rating} onRate={preview} />
       </Stack>
     </Card>
   )

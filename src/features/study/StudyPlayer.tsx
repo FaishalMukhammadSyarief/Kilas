@@ -1,6 +1,7 @@
+import { prepareSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Shuffle, Undo2, X } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Shuffle, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import { bookmarkCard } from '../../data/records'
 import type { Flashcard, Session } from '../../data/model'
 import { browse, rate, type Browse, type UndoRating } from '../../data/sessions'
@@ -25,7 +26,8 @@ function FreeControls({ session }: { session: Session }) {
   async function move(action: Browse) {
     if (busy) return
     setBusy(true)
-    await save(browse(session, action))
+    const cues = { next: 'page', previous: 'page', shuffle: 'shuffle', reverse: 'back', finish: 'complete' } as const
+    await save(browse(session, action), undefined, cues[action])
     setBusy(false)
   }
   useEffect(() => {
@@ -68,10 +70,14 @@ function Round({ session, deck, card, remember }: {
 
   async function grade(rating: Rating) {
     if (selected || !answer || free) return
+    const sound = prepareSound()
     setSelected(practice ? (rating === 'Good' ? 'Remembered' : 'Not yet') : rating)
     try {
       const result = await rate(session, rating, remember)
-      if (result.accepted) return
+      if (result.accepted) {
+        sound?.(result.completed ? 'complete' : rating)
+        return
+      }
       notify({ tone: 'error', message: 'This question has changed. Your rating was not applied.' })
     } catch {
       notify({ tone: 'error', message: 'Could not save your answer. Try again.' })
@@ -96,7 +102,7 @@ function Round({ session, deck, card, remember }: {
     <section className={styles.round} data-saving={!!selected} aria-label="Flashcard">
       <FlashcardSurface direction={preferences.direction} deck={deck.name} icon={artwork[deck.art].icon}
         front={card.front} back={card.back} cardId={card.id} markdown={card.markdown} reversed={session.reversed} bookmarked={card.bookmarked} onFlip={setAnswer}
-        onBookmark={() => save(bookmarkCard(card))} />
+        onBookmark={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
       <div className={styles.response}>
         {free ? <FreeControls session={session}/> : answer ? <>
           <RatingControls mode={practice ? 'mastery' : 'recall'} value={selected} hints={hints}
@@ -114,6 +120,8 @@ export function StudyPlayer() {
   const { id } = useParams()
   const { cards, decks, sessions, notify } = useCollection()
   const navigate = useNavigate()
+  const { enabled } = useSoundSettings()
+  const soundLabel = enabled ? 'Mute sounds' : 'Enable sounds'
   const session = sessions.find(s => s.id === id)
   const [undo, setUndo] = useState<UndoRating>()
   const canUndo = undo && undo.revision === session?.revision
@@ -127,9 +135,11 @@ export function StudyPlayer() {
   const returnTo = session?.deckId ? '/deck/' + session.deckId : '/today'
   async function revert() {
     if (!canUndo) return
+    const sound = prepareSound()
     setUndo(undefined)
     try {
       await undo.run()
+      sound?.('undo')
       notify({ message: 'Rating undone.' })
     } catch {
       notify({ tone: 'error', message: 'Unable to undo. Check the latest card and session.' })
@@ -169,6 +179,9 @@ export function StudyPlayer() {
           <Progress value={done} displayed={displayed} max={total} variant="thin" label="Session progress" />
         </div>
         <div className={styles.actions}>
+          <Button variant="ghost" aria-label={soundLabel} title={soundLabel} onClick={() => setSoundSettings({ enabled: !enabled })}>
+            {enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </Button>
           {canUndo && <Button variant="ghost" aria-label="Undo rating" title="Undo rating (Z)" onClick={revert}>
             <Undo2 size={17}/><span>Undo <kbd>Z</kbd></span>
           </Button>}

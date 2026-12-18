@@ -49,7 +49,7 @@
   justify-content: center;
   gap: var(--space-2);
 }
-.actions { justify-self: end; gap: 0; }
+.actions { justify-self: end; gap: 0; white-space: nowrap; }
 .actions kbd { color: var(--color-muted); font: var(--type-meta); }
 .browse button[aria-pressed=true] { background: var(--color-selected); border-color: var(--color-selection-edge); }
 .report {
@@ -70,9 +70,12 @@
 .report dl div + div { border-inline-start: var(--border); }
 .report dt { font: var(--type-label); color: var(--color-muted); }
 .report dd { margin: var(--space-2) 0 0; font: var(--type-heading); }
-@media (max-width: 860px) {
+@media (max-width: 1050px) {
   .actions span { display: none; }
   .actions button { width: 40px; padding-inline: 0; }
+}
+@media (max-width: 420px) {
+  .tracker > div:first-child { flex-direction: column; align-items: start; margin-bottom: var(--space-unit); }
 }
 @media (max-width: 380px) {
   .browse, .links { gap: 4px; flex-wrap: wrap; }

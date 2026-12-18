@@ -1,3 +1,4 @@
+import { playSound } from '../sound/sound'
 import { useId, type ComponentProps } from 'react'
 import { LayoutGrid, List, type LucideIcon } from 'lucide-react'
 import { Choice } from './Controls'
@@ -18,7 +19,7 @@ export function LayoutSwitch({ value, onChange, compact }: SwitchProps) {
             label={compact ? '' : title} icon={mode === 'grid' ? LayoutGrid : List}
             checked={value === undefined ? undefined : mode === value}
             defaultChecked={value === undefined ? mode === 'grid' : undefined}
-            onChange={() => onChange?.(mode)} />
+            onChange={() => { playSound('detent'); onChange?.(mode) }} />
         )
       })}
     </div>

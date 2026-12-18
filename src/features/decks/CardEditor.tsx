@@ -129,7 +129,7 @@ function Editor({ deckId, deckRevision, card, onClose, onSaved, initialImages }:
           const more = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'more'
           setBusy(true)
           const ok = await save(card ? editCard(card, pairs[0]) : addCards(deckId, pairs, origin),
-            more ? undefined : { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' })
+            more ? undefined : { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' }, 'save')
           setFailed(!ok)
           if (!ok) {
             lock.current = false
