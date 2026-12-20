@@ -8,8 +8,7 @@ import { useCollection } from '../features/decks/collection'
 import { Settings } from '../features/settings/Settings'
 import { Today } from '../features/today/Today'
 import { DeckPage } from '../features/decks/DeckPage'
-import { StudySetup } from '../features/study/StudySetup'
-import { StudyPlayer } from '../features/study/StudyPlayer'
+import { Study } from '../features/study/Study'
 import { Library } from '../features/library/Library'
 
 const DesignLab = import.meta.env.DEV ? lazy(() => import('../features/design-lab/DesignLab')) : null
@@ -45,8 +44,7 @@ function WorkspaceRoutes() {
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<h1>Page not found</h1>} />
       </Route>
-      <Route path="study" element={<StudySetup />} />
-      <Route path="study/:id" element={<StudyPlayer />} />
+      <Route path="study/:id?" element={<Study />} />
     </Routes>
   )
 }

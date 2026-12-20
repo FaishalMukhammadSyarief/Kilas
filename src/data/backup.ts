@@ -73,7 +73,7 @@ export function parseBackup(text: string): Backup {
     }
   }
   check(preferences.length === 1)
-  keys(preferences[0], ['id', 'revision', 'theme', 'direction', 'goal'])
+  keys(preferences[0], ['id', 'revision', 'theme', 'direction', 'goal', 'transition'])
   validatePreferences(preferences[0])
   for (const folder of folders) {
     keys(folder, ['id', 'name', 'color'])

@@ -14,7 +14,7 @@ export function ActionMenu({ label, actions }: { label: string; actions: Action[
   )
 }
 
-type MenuItem = Omit<Action, 'icon'> & { icon?: ReactNode; checked?: boolean; value?: string }
+type MenuItem = Omit<Action, 'icon'> & { icon?: ReactNode; checked?: boolean; value?: string; description?: string }
 type MenuProps = {
   id?: string
   label: string
@@ -109,11 +109,12 @@ export function Menu({ id: triggerId, label, className, disabled, children, item
             items[keys[event.key]].focus()
           }
         }}>
-        {items.map(({ label, icon, run, danger, checked, value }) => (
+        {items.map(({ label, icon, run, danger, checked, value, description }) => (
           <button key={value ?? label} type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={checked} tabIndex={-1} data-danger={danger}
             onClick={() => { dismiss(); run() }}>
-            {icon}{label}{checked && <Check size={16} aria-hidden />}
+            {icon}{description ? <span>{label}<small className={styles.description}>{description}</small></span> : label}
+            {checked && <Check size={16} aria-hidden />}
           </button>
         ))}
       </span>

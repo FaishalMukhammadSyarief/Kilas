@@ -1,4 +1,5 @@
-:root[data-launch] .stage { view-transition-name: study-scene; }
+:root[data-launch=horizon] .stage { view-transition-name: study-scene; }
+:root[data-launch=imprint] .stage { view-transition-name: study-plate; }
 .stage {
   display: grid;
   place-items: center;
@@ -15,17 +16,6 @@
 .stage[data-mode=free] { background: light-dark(#b7dcd5, #81aaa7); }
 .stage[data-mode=practice] { background: light-dark(#f4c79b, #d19c7c); }
 .stage > svg { position: absolute; }
-.inkOrigin { display: none; }
-:root[data-launch=imprint] .inkOrigin {
-  display: block;
-  position: absolute;
-  width: min(30%, 280px);
-  aspect-ratio: 192 / 88;
-  left: 4%;
-  top: 7%;
-  view-transition-name: study-ink;
-}
-:root[data-launch=imprint] .stage[data-mode=free] .inkOrigin { top: 56%; }
 .landscape, .landscape [data-plane], .landscape svg, .arrival, .departure, .carousel {
   width: 100%;
   height: 100%;
@@ -35,8 +25,8 @@
 .landscape { z-index: -1; pointer-events: none; opacity: 0; }
 .landscape[data-active=true] { opacity: 1; }
 .landscape [data-narrow] { display: none; }
-:root[data-launch] .landscape[data-active=true] [data-plane=far] { view-transition-name: study-far; }
-:root[data-launch] .landscape[data-active=true] [data-plane=near] { view-transition-name: study-near; }
+:root[data-launch=horizon] .landscape[data-active=true] [data-plane=far] { view-transition-name: study-far; }
+:root[data-launch=horizon] .landscape[data-active=true] [data-plane=near] { view-transition-name: study-near; }
 .carousel { display: grid; place-items: center; }
 .departure { opacity: 0; }
 .fan, .empty {
@@ -133,10 +123,6 @@
 .prev { left: 0; }
 .next { right: 0; }
 .fan > button:focus-visible { outline: none; }
-.fan > button:focus-visible::before {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -6px;
-}
 .fan[data-count='2'] { translate: calc(var(--wing) / -2) 0; }
 .fan[data-count='2']:is([data-direction='1'], [data-direction='0']:has(.prev)) { translate: calc(var(--wing) / 2) 0; }
 .announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -244,8 +230,6 @@
   .sheet { --image-height: calc(100cqh - 236px); padding: 26px 12px; }
 
   .landscape [data-wide] { display: none; }
-  :root[data-launch=imprint] .inkOrigin { width: 46%; top: 2%; }
-  :root[data-launch=imprint] .stage[data-mode=free] .inkOrigin { top: 74%; }
   .landscape [data-narrow] { display: block; }
   .landscape svg[data-depth=sky] { height: 100px; overflow: visible; }
   .landscape svg[data-depth=near] { top: auto; height: 110px; }

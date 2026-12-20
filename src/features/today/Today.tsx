@@ -72,8 +72,7 @@ function Queue({ decks, session }: { decks: Deck[]; session?: Session }) {
 function Resume({ session, deck }: { session: Session; deck?: Deck }) {
   const navigate = useNavigate()
   const { done, queue } = session
-  const total = session.mode === 'free' ? queue.length : done + queue.length
-  const progress = session.seen?.length ?? done
+  const total = done + queue.length
   return (
     <Card className={styles.resume}>
       <DeckIcon {...artwork[deck?.art ?? 'Book']} />
@@ -82,8 +81,8 @@ function Resume({ session, deck }: { session: Session; deck?: Deck }) {
         <strong>{deck?.name ?? 'All decks'}</strong>
       </div>
       <div className={styles.session}>
-        {progress} of {total} cards
-        <Progress label="Session progress" value={progress} max={total} variant="thin" />
+        {done} of {total} cards
+        <Progress label="Session progress" value={done} max={total} variant="thin" />
       </div>
       <Button variant="secondary" onClick={() => navigate('/study/' + session.id)}><Play size={15} />Resume</Button>
     </Card>

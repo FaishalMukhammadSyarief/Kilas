@@ -224,8 +224,8 @@ html:has(.player) { scrollbar-gutter: auto; }
   --question-delay: 525ms;
 }
 :root[data-launch=imprint] {
-  --journey: 1100ms;
-  --question-delay: 710ms;
+  --question-delay: 1080ms;
+  --engrave: 650ms;
 }
 :root[data-launch]::view-transition-group(study-scene),
 :root[data-launch]::view-transition-group(study-far),
@@ -274,18 +274,18 @@ html:has(.player) { scrollbar-gutter: auto; }
    visible between them while the wings tuck behind the center sheet. */
 :root[data-launch]::view-transition-group(study-left),
 :root[data-launch]::view-transition-group(study-right) { z-index: 3; }
-:root[data-launch]::view-transition-old(study-left) { animation: gatherLeft 330ms ease-in both; }
-:root[data-launch]::view-transition-old(study-right) { animation: gatherRight 330ms ease-in both; }
+:root[data-launch=horizon]::view-transition-old(study-left) { animation: gatherLeft 330ms ease-in both; }
+:root[data-launch=horizon]::view-transition-old(study-right) { animation: gatherRight 330ms ease-in both; }
 @keyframes gatherLeft { to { translate: 24% 0; rotate: 7deg; opacity: 0; } }
 @keyframes gatherRight { to { translate: -24% 0; rotate: -7deg; opacity: 0; } }
-:root[data-launch]::view-transition-group(study-stack) {
+:root[data-launch=horizon]::view-transition-group(study-stack) {
   z-index: 4;
   animation-duration: 820ms;
   animation-delay: 130ms;
   animation-timing-function: cubic-bezier(.2,.76,.22,1);
 }
-:root[data-launch]::view-transition-old(study-stack),
-:root[data-launch]::view-transition-new(study-stack) {
+:root[data-launch=horizon]::view-transition-old(study-stack),
+:root[data-launch=horizon]::view-transition-new(study-stack) {
   height: 100%;
   animation-duration: 300ms;
   animation-delay: 180ms;
@@ -314,79 +314,125 @@ html:has(.player) { scrollbar-gutter: auto; }
   animation-delay: 305ms;
 }
 
-/* Imprint opens the landscape in opposite directions. Only the front
-   question gets the travelling print, never the two sheets behind it. */
-:root[data-launch=imprint]::view-transition-old(study-far) {
-  transform-origin: left bottom;
-  mask: linear-gradient(to right, black 67%, transparent) left / 150% 100% no-repeat;
-  animation: turnLeft 690ms cubic-bezier(.38,0,.22,1) both;
+/* Imprint keeps the scenery at its original size. The stack changes
+   position while edge-on, between pressing and opening the paper. */
+:root[data-launch=imprint]::view-transition-group(study-plate) { z-index: 1; }
+:root[data-launch=imprint]::view-transition-old(study-plate) {
+  mask: radial-gradient(ellipse closest-side, black 44%, transparent) center / 330% 330% no-repeat;
+  animation: closePlate 345ms ease-in-out both;
 }
-:root[data-launch=imprint]::view-transition-old(study-near) {
-  transform-origin: right bottom;
-  mask: linear-gradient(to left, black 67%, transparent) right / 150% 100% no-repeat;
-  animation: turnRight 730ms cubic-bezier(.38,0,.22,1) both;
+@keyframes closePlate {
+  to { mask-size: 20% 10%; opacity: 0; }
 }
-@keyframes turnLeft {
-  30%, to { mask-position: right; }
-  to { transform: translateX(-40%) perspective(1600px) rotateY(40deg); opacity: 0; }
+:root[data-launch=imprint]::view-transition-old(study-left),
+:root[data-launch=imprint]::view-transition-old(study-right) {
+  animation: foldWings 280ms ease-in-out both;
 }
-@keyframes turnRight {
-  30%, to { mask-position: left; }
-  to { transform: translateX(40%) perspective(1600px) rotateY(-40deg); opacity: 0; }
+@keyframes foldWings {
+  to { scale: .84 0; opacity: 0; }
 }
 :root[data-launch=imprint]::view-transition-group(study-stack) {
-  animation-delay: 110ms;
-  animation-duration: 810ms;
-  animation-timing-function: cubic-bezier(.38,.02,.16,1);
+  z-index: 4;
+  animation-delay: 255ms;
+  animation-duration: 330ms;
+  animation-timing-function: ease-in-out;
 }
 :root[data-launch=imprint]::view-transition-image-pair(study-stack) {
-  animation: pressPaper 920ms ease-in-out both;
+  height: 100%;
+  border-radius: 18px;
+  animation: pressPaper 810ms ease-in-out both;
 }
 @keyframes pressPaper {
-  16% { scale: .96; }
-  57% { scale: 1.015; translate: 0 -5px; }
+  0%, 12%, 100% { scale: 1; }
+  26%, 66% { background-color: transparent; }
+  40%, 53% { scale: 1 .014; background-color: var(--color-mustard); }
 }
-:root[data-launch=imprint]::view-transition-group(study-ink) {
-  z-index: 6;
-  animation-delay: 180ms;
-  animation-duration: 650ms;
-  animation-timing-function: cubic-bezier(.4,.04,.2,1);
-}
-:root[data-launch=imprint]::view-transition-image-pair(study-ink) {
-  animation: floatPrint 650ms ease-in-out 180ms both;
-}
-@keyframes floatPrint { 42% { translate: 0 -22%; rotate: 5deg; } }
-:root[data-launch=imprint]::view-transition-new(study-ink) {
+:root[data-launch=imprint]::view-transition-old(study-stack) {
   height: 100%;
-  animation: liftPrint 220ms ease-out 145ms both, bindPrint 210ms ease-out 720ms both;
+  animation: blankPaper 105ms ease-in 235ms both;
 }
-@keyframes liftPrint { from { opacity: 0; } }
-@keyframes bindPrint {
-  from { clip-path: inset(-25% round 0); }
-  to { clip-path: inset(0 round 18px 0 0); }
+:root[data-launch=imprint]::view-transition-new(study-stack) {
+  height: 100%;
+  animation: blankPaper 120ms ease-out 415ms reverse both;
 }
-.player[data-mode=review] { --ink: var(--color-mustard); }
+@keyframes blankPaper { to { opacity: 0; } }
+:root[data-launch=imprint]::view-transition-group(study-emblem) {
+  animation-duration: 760ms;
+  animation-timing-function: ease-in-out;
+}
+:root[data-launch=imprint]::view-transition-image-pair(study-emblem) {
+  animation: stamp 760ms ease-in-out 105ms both;
+}
+@keyframes stamp { 44% { scale: .82; rotate: 8deg; } }
+
+/* Draw on the live front sheet. Each stroke is one normalized path,
+   so a short ripple and a long ridge can have independent timing. */
+.player[data-mode=review] { --ink: var(--color-amber); }
 .player[data-mode=free] { --ink: var(--color-success); }
 :root[data-launch=imprint] .round:not([inert]) [data-side=Question]:not([inert]) > .sky {
-  view-transition-name: study-ink;
-  animation: dryInk 950ms ease-out both;
+  transform-origin: top left;
+  animation: dryInk 810ms ease-in-out var(--engrave) both;
 
-  > path:not([fill]) { animation: trace 540ms ease-in-out 350ms both; }
-  > [fill=currentColor] { animation: riseInk 500ms var(--unfold) 200ms both; }
-  > path[stroke-width] { animation-delay: 430ms; }
-  &:is([data-mode=review] *) > [fill=currentColor] {
+  [data-line], [data-detail] [pathLength] {
+    animation: etch 400ms ease-in-out var(--engrave) both;
+  }
+  [data-line=second] { animation-delay: calc(var(--engrave) + 110ms); }
+  [data-line=third] { animation-delay: calc(var(--engrave) + 185ms); }
+  [data-detail] [pathLength] {
+    animation-duration: 165ms;
+    animation-delay: calc(var(--engrave) + 390ms);
+    &:nth-child(even) { animation-delay: calc(var(--engrave) + 470ms); }
+  }
+  [data-silhouette], [data-constellation] path {
+    stroke: currentColor;
+    animation: engraveShape 365ms ease-in-out calc(var(--engrave) + 180ms) both;
+  }
+  [data-halftone], [data-dust] {
+    animation: shade 445ms ease-in-out calc(var(--engrave) + 230ms) both;
+  }
+
+  /* Place each point as the line reaches it, then close the lower fork. */
+  &:is([data-mode=review] *) [data-line=first] {
+    animation-duration: 515ms;
+    animation-timing-function: linear;
+  }
+  [data-line=branch] {
+    animation-duration: 245ms;
+    animation-delay: calc(var(--engrave) + 280ms);
+  }
+  [data-constellation] > :is(path, circle) {
+    animation-duration: 210ms;
+    animation-delay: calc(var(--engrave) + var(--at));
+    &:nth-child(1) { --at: 55ms; }
+    &:nth-child(2) { --at: 180ms; }
+    &:nth-child(3) { --at: 245ms; }
+    &:nth-child(4) { --at: 355ms; }
+    &:nth-child(5) { --at: 355ms; }
+    &:nth-child(6) { --at: 485ms; }
+  }
+  [data-constellation] circle {
     transform-box: fill-box;
     transform-origin: center;
-    animation-name: gatherStars;
-    &:nth-child(even) { animation-delay: 265ms; --drift: -18px; }
+    animation-name: dot;
+    animation-fill-mode: both;
   }
 }
 @keyframes dryInk {
-  0%, 55% { color: var(--ink, var(--color-accent)); opacity: .88; }
+  0%, 54% { scale: 1.4; opacity: .95; color: var(--ink, var(--color-accent)); }
 }
-@keyframes trace {
-  from { stroke-dasharray: 360; stroke-dashoffset: 360; }
-  to { stroke-dasharray: 360; stroke-dashoffset: 0; }
+@keyframes etch {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  6% { opacity: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
-@keyframes riseInk { from { translate: 0 18px; } }
-@keyframes gatherStars { from { translate: var(--drift, 16px) 14px; scale: 1.5; } }
+@keyframes engraveShape {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; opacity: 0; }
+  8% { opacity: 1; }
+  66% { stroke-dasharray: 1; stroke-dashoffset: 0; fill-opacity: 0; stroke-width: 1.4; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; fill-opacity: 1; stroke-width: 0; }
+}
+@keyframes shade {
+  from { clip-path: polygon(-30% 0, 0 0, -30% 100%, -30% 100%); }
+  to { clip-path: polygon(-30% 0, 135% 0, 105% 100%, -30% 100%); }
+}
+@keyframes dot { from { scale: 0; } }

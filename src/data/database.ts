@@ -95,7 +95,8 @@ export async function readCollection(today: string, now = Date.now()) {
     return {
       decks: decks.map(deck => ({ ...deck, ...totals.get(deck.id)! })),
       cards, cardNumbers, folders, preferences, today, now,
-      sessions: sessions.filter(s => sessionState(s, byDeck, byCard, today, now) !== 'unavailable'),
+      // Old backups may still contain Free Review runs. Never offer them for resume.
+      sessions: sessions.filter(s => s.mode !== 'free' && sessionState(s, byDeck, byCard, today, now) !== 'unavailable'),
       week: days.map(day => history.find(h => h.day === day)?.count ?? 0),
     }
   })

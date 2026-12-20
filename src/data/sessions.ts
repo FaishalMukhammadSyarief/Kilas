@@ -1,9 +1,9 @@
 import { advance, dayKey, ratings, shuffle, type Rating } from '../engine/review.ts'
 import { schedule } from '../engine/schedule.ts'
 import { db } from './database.ts'
-import { scopeKey, selectCards, selectionOf, sessionState, validProgress, validScope } from './queues.ts'
+import { eligible, scopeKey, selectCards, selectionOf, sessionState, validProgress, validScope } from './queues.ts'
 import { check, checkCount, current } from './validate.ts'
-import type { Mode, Selection, Session } from './model.ts'
+import type { DeckRecord, Flashcard, Mode, Selection, Session } from './model.ts'
 
 type QueueChange = 'remove' | 'edit' | 'unmark' | 'reviewed'
 type Change = { before: Session; revision?: string }
@@ -41,8 +41,9 @@ export async function updateQueues(ids: Set<string>, change: QueueChange, except
 
 type Setup = { selection: Selection; size: number; order?: string[]; replace?: Session }
 
+// Free Review uses the same validated draw but returns it directly to the player.
 export function begin(mode: Mode, deckId?: string, setup?: Setup) {
-  return db.transaction('rw', db.decks, db.cards, db.sessions, async () => {
+  return db.transaction(mode === 'free' ? 'r' : 'rw', db.decks, db.cards, db.sessions, async () => {
     const decks = await db.decks.toArray()
     const byDeck = new Map(decks.map(d => [d.id, d]))
     const scope = { mode, deckId, selection: setup?.selection }
@@ -54,7 +55,7 @@ export function begin(mode: Mode, deckId?: string, setup?: Setup) {
     const candidates = selectCards(cards, decks, deckId, selectionOf(scope), now)
     const ids = new Set(candidates.map(c => c.id))
     const byCard = new Map(cards.map(c => [c.id, c]))
-    const prior = await db.sessions.filter(s => scopeKey(s) === scopeKey(scope) &&
+    const prior = mode === 'free' ? undefined : await db.sessions.filter(s => scopeKey(s) === scopeKey(scope) &&
       validProgress(s) && s.queue.length > 0 && (setup
         ? sessionState(s, byDeck, byCard, dayKey(0, now), now.getTime()) === 'active'
         : s.queue.some(id => ids.has(id)))).first()
@@ -82,32 +83,39 @@ export function begin(mode: Mode, deckId?: string, setup?: Setup) {
     const queue = setup?.order ?? [...ids].slice(0, setup?.size ?? ids.size)
     if (prior) await db.sessions.delete(prior.id)
     const id = crypto.randomUUID()
-    await db.sessions.add({ id, revision: crypto.randomUUID(), ...scope, queue,
-      ...(mode === 'free' && { seen: [queue[0]], position: 0, reversed: false }),
-      done: 0, retries: 0, updated: now.getTime() })
+    const session: Session = { id, revision: crypto.randomUUID(), ...scope, queue, done: 0, retries: 0, updated: now.getTime() }
+    if (mode === 'free') return { ...session, seen: [queue[0]], position: 0, reversed: false }
+    await db.sessions.add(session)
     return id
   })
 }
 
 export type Browse = 'previous' | 'next' | 'shuffle' | 'reverse' | 'finish'
 
-export function browse(session: Session, action: Browse) {
-  return db.transaction('rw', db.sessions, async () => {
-    const s = current(await db.sessions.get(session.id), session)
-    check(s.mode === 'free' && s.queue.length && s.seen && s.position !== undefined)
-    const queue = action === 'shuffle' ? shuffle(s.queue) : [...s.queue]
-    let position = s.position
-    if (action === 'shuffle') {
-      if (queue[0] === s.queue[position] && queue.length > 1) queue.push(queue.shift()!)
-      position = 0
-    } else if (action === 'next' || action === 'previous') {
-      position = (position + (action === 'next' ? 1 : -1) + queue.length) % queue.length
-    }
-    const seen = [...new Set([...s.seen, queue[position]])]
-    const finish = action === 'finish'
-    await db.sessions.put({ ...replaceQueue(s, finish ? [] : queue), seen, position, done: finish ? seen.length : 0,
-      reversed: action === 'reverse' ? !s.reversed : s.reversed, updated: Date.now(), revision: crypto.randomUUID() })
-  })
+export function browse(s: Session, action: Browse): Session {
+  check(s.mode === 'free' && s.queue.length && s.seen && s.position !== undefined)
+  const queue = action === 'shuffle' ? shuffle(s.queue) : s.queue
+  let position = s.position
+  if (action === 'shuffle') {
+    if (queue[0] === s.queue[position] && queue.length > 1) queue.push(queue.shift()!)
+    position = 0
+  } else if (action === 'next' || action === 'previous') {
+    position = (position + (action === 'next' ? 1 : -1) + queue.length) % queue.length
+  }
+  const seen = [...new Set([...s.seen, queue[position]])]
+  const finish = action === 'finish'
+  return { ...replaceQueue(s, finish ? [] : queue), seen, position, done: finish ? seen.length : 0,
+    reversed: action === 'reverse' ? !s.reversed : s.reversed, updated: Date.now(), revision: crypto.randomUUID() }
+}
+
+// Mirror removals from the live collection without adding newly matching cards.
+export function syncFreeReview(s: Session, cards: Flashcard[], decks: DeckRecord[]) {
+  if (!s.queue.length) return s
+  const byDeck = new Map(decks.map(deck => [deck.id, deck]))
+  const byCard = new Map(cards.map(card => [card.id, card]))
+  const queue = s.queue.filter(id => eligible(s, byCard.get(id), byDeck))
+  if (queue.length === s.queue.length) return s
+  return queue.length ? withQueue(s, queue) : browse(s, 'finish')
 }
 
 export type RatingResult = { accepted: true; completed: boolean } |

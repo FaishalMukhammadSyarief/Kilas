@@ -3,7 +3,7 @@ import Dexie from 'dexie'
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { db, readCollection } from '../src/data/database.ts'
-import { begin, browse, rate } from '../src/data/sessions.ts'
+import { begin, browse, rate, syncFreeReview } from '../src/data/sessions.ts'
 import { addCards, addFolder, bookmarkCard, changePreferences, deleteCard, editCard, saveDeck, toggleDeck } from '../src/data/records.ts'
 import { fullBackup, parseBackup, rawSnapshot, recoveryCopy, recoveryFile, restoreBackup } from '../src/data/backup.ts'
 import { exportDecks, importDecks, parseExport } from '../src/data/transfer.ts'
@@ -466,12 +466,11 @@ test('a previewed draw keeps its order and cannot replace a session with invalid
   const [a, b, c] = await db.cards.where('deckId').equals('japanese').primaryKeys()
   const other = await db.cards.where('deckId').equals('world').first()
   const setup = { selection: 'all', size: 2, order: [c, a] }
-  const id = await begin('free', 'japanese', setup)
+  const id = await begin('practice', 'japanese', setup)
   const replace = await db.sessions.get(id)
   assert.deepEqual(replace.queue, [c, a])
-  assert.deepEqual(replace.seen, [c])
   for (const order of [[b, b], [a], [b, other.id]]) {
-    await assert.rejects(begin('free', 'japanese', { ...setup, order, replace }))
+    await assert.rejects(begin('practice', 'japanese', { ...setup, order, replace }))
     assert.deepEqual(await db.sessions.get(id), replace)
   }
   const marked = { ...setup, selection: 'bookmarked' }
@@ -479,29 +478,52 @@ test('a previewed draw keeps its order and cannot replace a session with invalid
   await bookmarkCard(await db.cards.get(a))
   await assert.rejects(begin('practice', 'japanese', marked))
   await assert.rejects(begin('review', 'japanese', { ...setup, selection: 'due' }))
-  const updated = await begin('free', 'japanese', { ...setup, order: [b, c], replace })
+  const updated = await begin('practice', 'japanese', { ...setup, order: [b, c], replace })
   assert.deepEqual((await db.sessions.get(updated)).queue, [b, c])
 })
 
-test('free browsing saves position, sides and distinct views without scheduling or logging', async () => {
+test('session transition survives backup and accepts older preferences', async () => {
+  const original = await db.preferences.get('settings')
+  await assert.rejects(changePreferences(original, { transition: 'invalid' }))
+  await changePreferences(original, { transition: 'imprint' })
+  const backup = await fullBackup()
+  assert.equal(parseBackup(JSON.stringify(backup)).tables.preferences[0].transition, 'imprint')
+  delete backup.tables.preferences[0].transition
+  assert.equal(parseBackup(JSON.stringify(backup)).tables.preferences[0].transition, undefined)
+})
+
+test('free browsing, reversing, shuffling and finishing leave no stored progress', async () => {
   const before = await fullBackup()
-  const id = await begin('free', undefined, { selection: 'all', size: 3 })
-  const get = () => db.sessions.get(id)
-  const start = await get()
+  const setup = { selection: 'all', size: 3 }
+  const start = await begin('free', undefined, setup)
   const initialNumbers = (await readCollection(dayKey())).cardNumbers
   assert.equal(start.queue.length, 3)
-  await browse(start, 'previous')
-  await assert.rejects(browse(start, 'next'))
-  await browse(await get(), 'reverse')
-  db.close()
-  await db.open()
-  assert.equal((await get()).position, 2)
-  assert.equal((await get()).reversed, true)
-  await browse(await get(), 'shuffle')
-  assert.deepEqual(new Set((await get()).queue), new Set(start.queue))
-  const shuffled = await get()
+  assert.deepEqual(start.seen, [start.queue[0]])
+  const reversed = browse(browse(start, 'previous'), 'reverse')
+  assert.equal(reversed.position, 2)
+  assert.equal(reversed.reversed, true)
+  const shuffled = browse(reversed, 'shuffle')
+  assert.deepEqual(new Set(shuffled.queue), new Set(start.queue))
   assert.deepEqual(await deckNumbers(shuffled.queue), shuffled.queue.map(id => initialNumbers.get(id)))
-  assert.equal(shuffled.cardNumbers, undefined)
+  assert.equal((await rate(shuffled, 'Good')).accepted, false)
+  const finished = browse(shuffled, 'finish')
+  assert.equal(finished.done, finished.seen.length)
+  assert.equal(finished.queue.length, 0)
+  assert.deepEqual((await fullBackup()).tables, before.tables)
+  const fresh = await begin('free', undefined, setup)
+  assert.notEqual(fresh.id, start.id)
+  assert.equal(fresh.position, 0)
+  assert.equal(fresh.reversed, false)
+  assert.deepEqual(fresh.queue, start.queue)
+})
+
+test('legacy Free Review rows stay recoverable without being offered for resume', async () => {
+  const legacy = await begin('free', undefined, { selection: 'all', size: 3 })
+  await db.sessions.add(legacy)
+  assert.deepEqual((await readCollection(dayKey())).sessions, [])
+  const fresh = await begin('free', undefined, { selection: 'all', size: 2 })
+  assert.notEqual(fresh.id, legacy.id)
+  assert.equal(fresh.queue.length, 2)
   const backup = await fullBackup()
   backup.tables.sessions[0].cardNumbers = [3, 2, 1]
   assert.deepEqual(parseBackup(JSON.stringify(backup)).tables.sessions[0].cardNumbers, [3, 2, 1])
@@ -509,11 +531,7 @@ test('free browsing saves position, sides and distinct views without scheduling 
     backup.tables.sessions[0].cardNumbers = invalid
     assert.throws(() => parseBackup(JSON.stringify(backup)))
   }
-  assert.equal((await rate(await get(), 'Good')).accepted, false)
-  await browse(await get(), 'finish')
-  const after = await fullBackup()
-  assert.equal((await get()).done, (await get()).seen.length)
-  for (const name of ['cards', 'history', 'logs']) assert.deepEqual(after.tables[name], before.tables[name])
+
 })
 
 test('mastery repeats a miss and filters difficult cards without changing FSRS state', async () => {
@@ -547,9 +565,11 @@ test('fixed sessions, bookmark selection and overlapping due queues stay indepen
   assert.equal(await begin('review', undefined, options), review)
   assert.equal((await db.sessions.get(review)).queue.length, 1)
   assert.equal((await db.sessions.get(practice)).queue.length, 2)
-  assert.deepEqual((await db.sessions.get(free)).queue, [card.id])
+  assert.deepEqual(free.queue, [card.id])
   await bookmarkCard(await db.cards.get(card.id))
-  assert.equal(await db.sessions.get(free), undefined)
+  const { cards, decks } = await readCollection(dayKey())
+  assert.equal(syncFreeReview(free, cards, decks).queue.length, 0)
+  assert.equal(await db.sessions.get(free.id), undefined)
 })
 
 test('Undo restores overlapping queues, log, card and daily count and rejects replay', async () => {
@@ -576,7 +596,7 @@ test('Undo restores overlapping queues, log, card and daily count and rejects re
 
 test('invalid FSRS state, review logs and browse metadata cannot be restored', async () => {
   await rate(await session(), 'Easy')
-  await begin('free', 'world', { selection: 'all', size: 3 })
+  await db.sessions.add(await begin('free', 'world', { selection: 'all', size: 3 }))
   const backup = await fullBackup()
   for (const mutate of [
     t => { t.cards.find(c => c.fsrs).fsrs.stability = -1 },

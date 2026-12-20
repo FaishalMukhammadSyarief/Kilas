@@ -11,7 +11,7 @@ export const choices = [
 ] as const
 
 export const modes = [
-  { id: 'free', title: 'Free Review', copy: 'Browse both sides at your own pace, without ratings.' },
+  { id: 'free', title: 'Free Review', copy: 'Browse both sides without ratings. Progress isn’t saved.' },
   { id: 'practice', title: 'Mastery Mode', copy: 'Repeat the cards you miss until you remember them all.' },
   { id: 'review', title: 'Spaced Repetition', copy: 'Rate each due card to schedule your next review.' },
 ] as const

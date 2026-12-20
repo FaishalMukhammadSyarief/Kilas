@@ -1,7 +1,14 @@
-:root[data-launch] .scene { view-transition-name: study-scene; }
+:root[data-launch=horizon] .scene { view-transition-name: study-scene; }
 .plane { position: absolute; inset: 0; }
-:root[data-launch] .plane[data-plane=far] { view-transition-name: study-far; }
-:root[data-launch] .plane[data-plane=near] { view-transition-name: study-near; }
+:root[data-launch=horizon] .plane[data-plane=far] { view-transition-name: study-far; }
+:root[data-launch=horizon] .plane[data-plane=near] { view-transition-name: study-near; }
+:root[data-launch=imprint] .print {
+  mask: radial-gradient(ellipse farthest-side at left bottom, black 62%, transparent) left bottom / 240% 240% no-repeat;
+  animation: revealCorner 640ms ease-out 780ms both;
+}
+@keyframes revealCorner {
+  from { mask-size: 18% 18%; opacity: 0; }
+}
 .scene {
   position: absolute;
   inset: 0;

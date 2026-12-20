@@ -114,10 +114,10 @@ export function addCards(deckId: string, pairs: Pair[], revision: string) {
   })
 }
 
-export function changePreferences(original: Preferences, changes: Partial<Pick<Preferences, 'direction' | 'theme' | 'goal'>>) {
+export function changePreferences(original: Preferences, changes: Partial<Pick<Preferences, 'direction' | 'theme' | 'goal' | 'transition'>>) {
   return db.transaction('rw', db.preferences, async () => {
     const record = current(await db.preferences.get('settings'), original)
-    check(Object.keys(changes).every(k => ['direction', 'theme', 'goal'].includes(k)))
+    check(Object.keys(changes).every(k => ['direction', 'theme', 'goal', 'transition'].includes(k)))
     const next = { ...record, ...changes, revision: crypto.randomUUID() }
     validatePreferences(next)
     await db.preferences.put(next)

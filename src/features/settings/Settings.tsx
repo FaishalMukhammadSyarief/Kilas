@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, CircleHelp, FlipVertical2, Monitor, Moon, Sun, SunMoon, Target, Volume2, VolumeX, Play } from 'lucide-react'
+import { ArrowUpRight, CircleHelp, FlipVertical2, Monitor, Moon, Stamp, Sun, Sunrise, SunMoon, Target, Volume2, VolumeX, Play } from 'lucide-react'
 import { changePreferences } from '../../data/records'
 import { goals, type Preferences } from '../../data/model'
 import { playSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
@@ -69,6 +69,16 @@ export function Settings() {
           <Dropdown aria-label="Card flip" value={preferences.direction}
             onChange={value => update({ direction: value as Preferences['direction'] })}
             options={[{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }]} />
+        </div>
+        <div className={styles.row}>
+          <span className={styles.icon}>{preferences.transition === 'imprint' ? <Stamp size={22}/> : <Sunrise size={22}/>}</span>
+          <div><h2>Session transition</h2><p>Choose how the first card appears when you start studying.</p></div>
+          <div className={styles.launch} role="radiogroup" aria-label="Session transition">
+            <Choice type="radio" name="transition" label="Horizon" icon={Sunrise} checked={preferences.transition !== 'imprint'}
+              onChange={() => update({ transition: 'horizon' })} />
+            <Choice type="radio" name="transition" label="Imprint" icon={Stamp} checked={preferences.transition === 'imprint'}
+              onChange={() => update({ transition: 'imprint' })} />
+          </div>
         </div>
         <SoundSettings />
         <Transfer />

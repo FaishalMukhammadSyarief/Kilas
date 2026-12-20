@@ -1,6 +1,6 @@
 # Architecture
 
-Kilas is a local-first React, TypeScript and Vite SPA. React Router places Today, Library, deck details and Settings in a persistent workspace. Study Setup at `/study` accepts an optional `deck` query parameter. The Study Player at `/study/:id` is a sibling route with its own layout. Static hosts should serve `index.html` for client routes.
+Kilas is a local-first React, TypeScript and Vite SPA. React Router places Today, Library, deck details and Settings in a persistent workspace. Study Setup at `/study` accepts an optional `deck` query parameter. The same study route renders the standalone player at `/study/:id`. Static hosts should serve `index.html` for client routes.
 
 ## Module boundaries
 
@@ -19,7 +19,7 @@ Writes in `records.ts` validate the current row and references in the same trans
 
 Version 3 adds the indexed review log. Legacy cards keep their due day, interval and ID. The first scheduled rating starts a fresh FSRS card without inferring past reviews. Later ratings advance the saved memory state. Daily totals remain separate from per-rating logs.
 
-A run has a UUID, mode, optional deck and selection. Setup freezes the selected subset. Only scheduled review consumes the FSRS queue. A rating removes the card from overlapping scheduled runs, logs the result and next due time, and increments the local day's count in one transaction. Mastery logs attempts and repeats misses without touching the schedule. The latest rating sets the difficult flag. Free Review stores order, position, seen IDs and side preference without ratings.
+A run has a UUID, mode, optional deck and selection. Setup freezes the selected subset. Only scheduled review consumes the FSRS queue. A rating removes the card from overlapping scheduled runs, logs the result and next due time, and increments the local day's count in one transaction. Mastery logs attempts and repeats misses without touching the schedule. The latest rating sets the difficult flag. Free Review holds the draw, position, seen IDs and side preference in React state. It never saves a session or rating. Legacy Free Review rows remain recoverable but are excluded from the live collection.
 
 The player resumes by ID. A valid empty queue with positive progress shows the summary. Invalid sessions are unavailable. Editing invalidates affected revisions. Unmarking removes cards from bookmarked runs. A single in-memory Undo checks affected revisions and restores queues, card, deck and daily count while removing its log. Reloading or leaving the player clears Undo. Historical logs retain original IDs when cards or interrupted runs are removed.
 

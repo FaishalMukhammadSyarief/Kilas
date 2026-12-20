@@ -38,3 +38,26 @@
 .summary :is(td, th) { border-bottom: var(--border); padding-block: var(--space-2); text-align: end; }
 .summary th:first-child { text-align: start; text-transform: capitalize; }
 .summary tbody th { font-weight: 500; }
+.launch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  isolation: isolate;
+  background: var(--color-sidebar);
+  border-radius: var(--radius-card);
+}
+.launch::before {
+  content: '';
+  grid-area: 1 / 1;
+  background: var(--color-primary);
+  border-radius: var(--radius-control);
+  transition: translate var(--motion-slide);
+}
+.launch:has(label:last-child :checked)::before { translate: 100%; }
+.launch label[data-kind] { min-height: 36px; padding: 6px 12px; font-size: .8125rem; justify-content: center; }
+.launch label:first-child { grid-area: 1 / 1; }
+.launch label:last-child { grid-area: 1 / 2; }
+@container (max-width: 340px) {
+  .row > .launch { grid-column: 1 / -1; justify-self: stretch; }
+  .launch label[data-kind] { padding-inline: 4px; }
+}

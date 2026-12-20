@@ -249,7 +249,7 @@
   border-radius: 18px;
   pointer-events: none;
 }
-.cardAction:focus-visible { outline-width: 2px; outline-offset: 4px; }
+.cardAction:focus-visible { outline: none; }
 .sheet[data-session] {
   --card-height: clamp(220px, 44dvh, 408px);
   --image-height: calc(var(--card-height) - 108px);
@@ -263,6 +263,11 @@
 :root[data-launch] .sheet[data-session]:not([inert] *) .pile { view-transition-name: study-stack; }
 :root[data-launch] .sheet[data-session] .face[data-side=Question] :is(.top, .body) {
   animation: firstQuestion 300ms ease-out var(--question-delay) both;
+}
+:root[data-launch=imprint] .sheet[data-session] .face[data-side=Question] .top {
+  /* Let the ink settle under the card number first. */
+  animation-delay: 1250ms;
+  animation-duration: 210ms;
 }
 @keyframes firstQuestion { from { opacity: 0; translate: 0 6px; } }
 .sheet[data-session] .face {

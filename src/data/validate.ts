@@ -50,6 +50,7 @@ export function validatePair(pair: { front: string; back: string; markdown?: boo
 
 export function validatePreferences(p: Preferences) {
   check(p.id === 'settings' && goals.some(goal => goal === p.goal) &&
+    (p.transition === undefined || p.transition === 'horizon' || p.transition === 'imprint') &&
     ['vertical', 'horizontal'].includes(p.direction) && ['light', 'dark', 'system'].includes(p.theme))
 }
 

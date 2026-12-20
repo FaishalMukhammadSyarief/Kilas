@@ -1,10 +1,10 @@
-import { prepareSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react'
+import { playSound, prepareSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeftRight, Check, Shuffle, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import { bookmarkCard } from '../../data/records'
 import type { Flashcard, Session } from '../../data/model'
-import { browse, rate, type Browse, type UndoRating } from '../../data/sessions'
+import { browse, rate, syncFreeReview, type Browse, type UndoRating } from '../../data/sessions'
 import { ratings, type Rating } from '../../engine/review'
 import { Button } from '../../shared/ui/Controls'
 import { DeckIcon } from '../../shared/ui/Deck'
@@ -20,24 +20,21 @@ import { CardPrint, QuestionPrint } from './CardPrint'
 import { SessionSummary } from './SessionSummary'
 import styles from './StudyPlayer.module.css'
 
-function useNavigation(session?: Session) {
-  const { save } = useCollection()
-  const [busy, setBusy] = useState(false)
+function useNavigation(session: Session | undefined, setReview: (next: Session) => void) {
   const [cursor, setCursor] = useState({ revision: '', index: 0, action: 'next' as Browse, pull: 0 })
   const single = session?.queue.length === 1
   const free = session?.mode === 'free'
   const index = free ? session.position ?? 0 : cursor.revision === session?.revision ? cursor.index : 0
 
-  async function move(action: Browse, pull = 0) {
-    if (!session || busy) return
+  function move(action: Browse, pull = 0) {
+    if (!session) return
     const direction = action === 'previous' ? -1 : 1
     const length = session.queue.length
     setCursor({ revision: session.revision, index: (index + direction + length) % length, action, pull })
     if (!free) return
-    setBusy(true)
     const cues = { next: 'page', previous: 'page', shuffle: 'shuffle', reverse: 'back', finish: 'complete' } as const
-    await save(browse(session, action), undefined, cues[action])
-    setBusy(false)
+    setReview(browse(session, action))
+    playSound(cues[action])
   }
   useEffect(() => {
     if (!session) return
@@ -61,15 +58,15 @@ function useNavigation(session?: Session) {
     swipe: single ? undefined : (step: number, pull: number) => move(step > 0 ? 'next' : 'previous', pull),
     tools: free && (
       <div className={styles.tools} role="group" aria-label="Review options">
-        {!single && <Button variant="ghost" aria-keyshortcuts="S" disabled={busy} onClick={() => move('shuffle')}>
+        {!single && <Button variant="ghost" aria-keyshortcuts="S" onClick={() => move('shuffle')}>
           <Shuffle size={16} aria-hidden/>Shuffle
         </Button>}
-        <Button variant="ghost" aria-keyshortcuts="R" aria-pressed={!!session.reversed} disabled={busy} onClick={() => move('reverse')}>
+        <Button variant="ghost" aria-keyshortcuts="R" aria-pressed={!!session.reversed} onClick={() => move('reverse')}>
           <ArrowLeftRight size={16} aria-hidden/>Reverse sides
         </Button>
       </div>
     ),
-    finish: free && <Button variant="secondary" disabled={busy} onClick={() => move('finish')}><Check size={16}/>Finish</Button>,
+    finish: free && <Button variant="secondary" onClick={() => move('finish')}><Check size={16}/>Finish</Button>,
   }
 }
 
@@ -177,17 +174,20 @@ function Round({ session, deck, card, number, remember, controls, leave }: Hand 
   )
 }
 
-export function StudyPlayer() {
+export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   const { id } = useParams()
   const { cards, cardNumbers, decks, sessions, notify } = useCollection()
   const navigate = useNavigate()
   const { enabled } = useSoundSettings()
   const soundLabel = enabled ? 'Mute sounds' : 'Enable sounds'
-  const session = sessions.find(s => s.id === id)
+  const [review, setReview] = useState(initialReview)
+  const active = useMemo(() => review && syncFreeReview(review, cards, decks), [review, cards, decks])
+  if (active !== review) setReview(active)
+  const session = active ?? sessions.find(s => s.id === id)
   const [undo, setUndo] = useState<UndoRating>()
   const canUndo = undo && undo.revision === session?.revision
   const free = session?.mode === 'free' && session.queue.length > 0
-  const controls = useNavigation(session?.queue.length ? session : undefined)
+  const controls = useNavigation(session?.queue.length ? session : undefined, setReview)
   const done = free ? session.seen?.length ?? 0 : session?.done ?? 0
   const total = (session?.queue.length ?? 0) + (free ? 0 : done)
   const displayed = useProgressValue(done)

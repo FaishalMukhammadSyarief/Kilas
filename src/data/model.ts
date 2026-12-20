@@ -67,5 +67,6 @@ export type Preferences = {
   revision: string
   goal: number
   direction: 'vertical' | 'horizontal'
+  transition?: 'horizon' | 'imprint'
   theme: 'light' | 'dark' | 'system'
 }
