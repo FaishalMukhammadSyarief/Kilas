@@ -5,19 +5,19 @@
   gap: var(--space-3);
 }
 .tools > label { min-width: 0; gap: 0; }
-.tools select { min-height: 42px; width: 100%; background: var(--color-surface); }
+.tools [aria-haspopup=menu] { min-height: 42px; width: 100%; background: var(--color-surface); }
 .tools > div { background: var(--color-sidebar); }
 .empty { margin-block: var(--space-8); }
 @container (max-width: 740px) {
   .tools { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: var(--space-2); }
   .tools > label { grid-area: 1 / 1 / 2 / -1; margin-right: 92px; }
   .tools > div { grid-area: 1 / 2; justify-self: end; }
-  .tools > span, .tools select { min-width: 0; }
+  .tools > span, .tools [aria-haspopup=menu] { min-width: 0; }
 }
 @container (max-width: 425px) {
-  .tools > span:has(svg) select { padding-left: var(--space-3); }
-  .tools > span svg:first-of-type { display: none; }
+  .tools > span:has(svg) [aria-haspopup=menu] { padding-left: var(--space-3); }
+  .tools > span > button > svg:first-of-type { display: none; }
 }
 @container (max-width: 335px) {
-  .tools > span:has(svg) select { padding-left: var(--space-2); padding-right: 24px; font-size: .75rem; }
+  .tools > span:has(svg) [aria-haspopup=menu] { padding-left: var(--space-2); padding-right: 24px; font-size: .75rem; }
 }

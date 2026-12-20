@@ -61,10 +61,8 @@ export function DeckDialog({ panel, onClose }: Props) {
           </fieldset>
           <div className={styles.folder}>
             <label htmlFor="deck-folder">Folder</label>
-            <Dropdown id="deck-folder" aria-label="Folder" value={folder} onChange={event => setFolder(event.target.value)}>
-              <option value="">No folder</option>
-              {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </Dropdown>
+            <Dropdown id="deck-folder" aria-label="Folder" value={folder} onChange={setFolder}
+              options={[{ value: '', label: 'No folder' }, ...folders.map(f => ({ value: f.id, label: f.name }))]} />
           </div>
           {failed && <p role="alert">Could not save. Check the folder, name and latest deck details.</p>}
           <Cluster className={styles.actions}>

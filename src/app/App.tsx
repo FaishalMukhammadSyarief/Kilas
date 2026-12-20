@@ -2,6 +2,7 @@ import { lazy, useEffect } from 'react'
 import { installSoundInteractions } from '../shared/sound/interactions'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { Workspace } from './Workspace'
+import { usePageTransition } from './usePageTransition'
 import { CollectionProvider } from '../features/decks/CollectionProvider'
 import { useCollection } from '../features/decks/collection'
 import { Settings } from '../features/settings/Settings'
@@ -26,8 +27,9 @@ export function App() {
 
 function WorkspaceRoutes() {
   const { folders, addFolder } = useCollection()
+  const page = usePageTransition()
   return (
-    <Routes>
+    <Routes location={page}>
       <Route element={<Workspace folderPreview={{ folders, onAdd: addFolder }} />}>
         <Route index element={<Navigate to="/today" replace />} />
         {DesignLab && <Route path="design-lab" element={<DesignLab />} />}

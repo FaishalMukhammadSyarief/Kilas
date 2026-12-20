@@ -36,9 +36,8 @@ export function DropzoneLab() {
     <Card>
       <div className={styles.heading}>
         <h2>File dropzone</h2>
-        <Dropdown aria-label="File state" value={state} onChange={event => preview(event.target.value as FileState)}>
-          {Object.keys(files).map(name => <option key={name}>{name}</option>)}
-        </Dropdown>
+        <Dropdown aria-label="File state" value={state} onChange={value => preview(value as FileState)}
+          options={Object.keys(files)} />
       </div>
       <Dropzone state={state} filename={filename} accept={accept} onClear={() => preview('Idle')}
         onFiles={list => {

@@ -27,6 +27,21 @@ async function legacyDatabase() {
 
 const session = async (mode = 'review', deck) => db.sessions.get(await begin(mode, deck))
 const first = async () => db.cards.orderBy('created').first()
+async function deckNumbers(queue) {
+  const { cardNumbers } = await readCollection(dayKey())
+  return queue.map(id => cardNumbers.get(id))
+}
+
+test('filtered sessions use each full deck’s current order and close gaps after deletion', async () => {
+  const cards = (await readCollection(dayKey())).cards
+  const japanese = cards.filter(c => c.deckId === 'japanese')
+  const world = cards.find(c => c.deckId === 'world')
+  for (const i of [1, 4, 7]) await bookmarkCard(japanese[i])
+  const run = await session('marked', 'japanese')
+  assert.deepEqual(await deckNumbers(run.queue), [2, 5, 8])
+  await deleteCard(japanese[3])
+  assert.deepEqual(await deckNumbers([...run.queue, world.id]), [2, 4, 7, 1])
+})
 
 test('missing references, invalid pairs and stale writes are rejected without partial changes', async () => {
   const before = await fullBackup()
@@ -80,6 +95,30 @@ test('concurrent submissions accept exactly one rating, even for the last card',
   assert.equal((await rate(last, 'Good')).accepted, false)
   assert.notEqual((await session('marked', 'japanese')).id, one.id)
   assert.equal((await db.history.get(dayKey())).count, 1)
+})
+
+test('rating after a swipe only grades the displayed card and undo returns to it', async () => {
+  const run = await session('review', 'japanese')
+  const [firstId, shown, ...rest] = run.queue
+  const original = await db.cards.get(firstId)
+  assert.equal((await rate(run, 'Good', undefined, 'missing')).reason, 'invalid')
+  let undo
+  await rate(run, 'Easy', token => { undo = token }, shown)
+  assert.deepEqual(await db.cards.get(firstId), original)
+  assert.equal((await db.logs.toArray())[0].cardId, shown)
+  assert.deepEqual((await db.sessions.get(run.id)).queue, [...rest, firstId])
+  assert.deepEqual(await deckNumbers((await db.sessions.get(run.id)).queue), [3, 4, 5, 6, 7, 8, 1])
+  await undo.run()
+  assert.deepEqual((await db.sessions.get(run.id)).queue, [shown, ...rest, firstId])
+  assert.deepEqual(await deckNumbers((await db.sessions.get(run.id)).queue), [2, 3, 4, 5, 6, 7, 8, 1])
+  assert.equal(await db.logs.count(), 0)
+  const mastery = await session('practice', 'japanese')
+  await rate(mastery, 'Again', undefined, mastery.queue[1])
+  const after = await db.sessions.get(mastery.id)
+  assert.deepEqual(after.queue, [...mastery.queue.slice(2), mastery.queue[0], mastery.queue[1]])
+  assert.deepEqual(await deckNumbers(after.queue), [3, 4, 5, 6, 7, 8, 1, 2])
+  assert.equal(after.done, 0)
+  assert.equal(after.retries, 1)
 })
 
 test('reload and resume keep the run, order and counters, appending only new due cards', async () => {
@@ -423,11 +462,33 @@ test('legacy backup keeps dates, identity and daily totals without synthetic rev
   assert.ok(!(await session()).queue.includes(card.id))
 })
 
+test('a previewed draw keeps its order and cannot replace a session with invalid cards', async () => {
+  const [a, b, c] = await db.cards.where('deckId').equals('japanese').primaryKeys()
+  const other = await db.cards.where('deckId').equals('world').first()
+  const setup = { selection: 'all', size: 2, order: [c, a] }
+  const id = await begin('free', 'japanese', setup)
+  const replace = await db.sessions.get(id)
+  assert.deepEqual(replace.queue, [c, a])
+  assert.deepEqual(replace.seen, [c])
+  for (const order of [[b, b], [a], [b, other.id]]) {
+    await assert.rejects(begin('free', 'japanese', { ...setup, order, replace }))
+    assert.deepEqual(await db.sessions.get(id), replace)
+  }
+  const marked = { ...setup, selection: 'bookmarked' }
+  assert.equal(await begin('practice', 'japanese', marked), undefined)
+  await bookmarkCard(await db.cards.get(a))
+  await assert.rejects(begin('practice', 'japanese', marked))
+  await assert.rejects(begin('review', 'japanese', { ...setup, selection: 'due' }))
+  const updated = await begin('free', 'japanese', { ...setup, order: [b, c], replace })
+  assert.deepEqual((await db.sessions.get(updated)).queue, [b, c])
+})
+
 test('free browsing saves position, sides and distinct views without scheduling or logging', async () => {
   const before = await fullBackup()
   const id = await begin('free', undefined, { selection: 'all', size: 3 })
   const get = () => db.sessions.get(id)
   const start = await get()
+  const initialNumbers = (await readCollection(dayKey())).cardNumbers
   assert.equal(start.queue.length, 3)
   await browse(start, 'previous')
   await assert.rejects(browse(start, 'next'))
@@ -438,6 +499,16 @@ test('free browsing saves position, sides and distinct views without scheduling 
   assert.equal((await get()).reversed, true)
   await browse(await get(), 'shuffle')
   assert.deepEqual(new Set((await get()).queue), new Set(start.queue))
+  const shuffled = await get()
+  assert.deepEqual(await deckNumbers(shuffled.queue), shuffled.queue.map(id => initialNumbers.get(id)))
+  assert.equal(shuffled.cardNumbers, undefined)
+  const backup = await fullBackup()
+  backup.tables.sessions[0].cardNumbers = [3, 2, 1]
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).tables.sessions[0].cardNumbers, [3, 2, 1])
+  for (const invalid of [[1], [1, 2, 2], [0, 1, 2], [1, 1.5, 3]]) {
+    backup.tables.sessions[0].cardNumbers = invalid
+    assert.throws(() => parseBackup(JSON.stringify(backup)))
+  }
   assert.equal((await rate(await get(), 'Good')).accepted, false)
   await browse(await get(), 'finish')
   const after = await fullBackup()

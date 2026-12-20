@@ -40,9 +40,8 @@ export function SurfaceLab() {
             <Choice type="radio" name="flip" label="Horizontal" icon={ArrowLeftRight}
               checked={direction === 'horizontal'} onChange={() => setDirection('horizontal')} />
           </div>
-          <Dropdown aria-label="Flashcard content" value={index} onChange={event => setIndex(Number(event.target.value))}>
-            {examples.map(({ label }, n) => <option value={n} key={label}>{label}</option>)}
-          </Dropdown>
+          <Dropdown aria-label="Flashcard content" value={index} onChange={value => setIndex(Number(value))}
+            options={examples.map(({ label }, value) => ({ value, label }))} />
         </Cluster>
       </div>
       <div className={study.stage}>

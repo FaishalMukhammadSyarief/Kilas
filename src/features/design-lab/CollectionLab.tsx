@@ -69,13 +69,12 @@ export function CollectionLab({ notify }: Props) {
         <h2>Collection rows</h2>
         <Cluster>
           <IconButton label="Reset samples" icon={RotateCcw} onClick={reset} />
-          <Dropdown aria-label="Collection type" value={view} onChange={event => {
-            setView(event.target.value)
+          <Dropdown aria-label="Collection type" value={view} onChange={value => {
+            setView(value)
             setFilter('All')
             setSelected([])
-          }}>
-            <option>Cards</option><option>Decks</option><option>Search</option>
-          </Dropdown>
+          }}
+            options={['Cards', 'Decks', 'Search']} />
         </Cluster>
       </div>
       {view === 'Search' && <Input type="search" label="Search collection" icon={Search} value={query}

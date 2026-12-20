@@ -1,8 +1,8 @@
 import { useRef, useState, type RefObject } from 'react'
-import { Bold, Braces, CodeXml, Eye, ImagePlus, Italic, List, Sigma } from 'lucide-react'
+import { Bold, Braces, CodeXml, ImagePlus, Italic, List, Sigma } from 'lucide-react'
 import { type Images, imageBudget, usedImages } from '../../data/media'
-import { CardContent } from '../../shared/ui/CardContent'
 import { IconButton } from '../../shared/ui/Controls'
+import { SideArt } from './SideArt'
 import { prepareImage } from './prepareImage'
 import styles from './RichField.module.css'
 
@@ -21,14 +21,14 @@ type Props = {
   value: string
   other: string
   change: (text: string) => void
-  markdown: boolean
+  enableMarkdown: () => void
   images: Images
   onImages: (next: Images) => void
   disabled: boolean
   onProcessing: (working: boolean) => void
 }
 
-export function RichField({ label, input, value, other, change, markdown, images, onImages, disabled, onProcessing }: Props) {
+export function RichField({ label, input, value, other, change, enableMarkdown, images, onImages, disabled, onProcessing }: Props) {
   const local = useRef<HTMLTextAreaElement>(null)
   const field = input ?? local
   const file = useRef<HTMLInputElement>(null)
@@ -50,6 +50,7 @@ export function RichField({ label, input, value, other, change, markdown, images
       return false
     }
     setError('')
+    enableMarkdown()
     change(result)
     requestAnimationFrame(() => {
       field.current?.focus()
@@ -85,48 +86,43 @@ export function RichField({ label, input, value, other, change, markdown, images
 
   return (
     <div className={styles.field}>
-      <div className={styles.source}>
-        <div className={styles.heading}>
-          <label htmlFor={'side-' + label}>{label}</label>
-          {markdown && <div className={styles.tools} role="group" aria-label={label + ' formatting'}>
-            {tools.map(({ label: tool, icon, open, sample, close, block }) =>
-              <IconButton key={tool} icon={icon} label={tool} disabled={disabled}
-                onClick={() => insert(open, sample, close, block)}/>)}
-            <IconButton label="Insert image" icon={ImagePlus} disabled={disabled} onClick={() => file.current?.click()}/>
-            <input type="file" hidden ref={file} aria-label={label + ' image'} accept="image/png,image/jpeg,image/webp"
-              onChange={e => {
-                const selected = e.target.files?.[0]
-                e.target.value = ''
-                if (selected) void attach(selected)
-              }}/>
-          </div>}
+      <label htmlFor={'side-' + label}>
+        {label}
+        <SideArt answer={label === 'Answer'} />
+      </label>
+      <textarea ref={field} id={'side-' + label} aria-label={label} required readOnly={disabled}
+        maxLength={4000} rows={2} value={value} onChange={e => { change(e.target.value); setError('') }}
+        placeholder={label === 'Question' ? 'What do you want to remember?' : 'Write the answer here…'}
+        onKeyDown={e => {
+          if (disabled || !(e.ctrlKey || e.metaKey)) return
+          const key = e.key.toLowerCase()
+          if (key !== 'b' && key !== 'i') return
+          e.preventDefault()
+          const { open, sample, close } = tools[key === 'b' ? 0 : 1]
+          insert(open, sample, close)
+        }}
+        onPaste={e => {
+          const image = e.clipboardData.files[0]
+          if (!image) return
+          e.preventDefault()
+          void attach(image)
+        }}/>
+      {processing && <p role="status">Preparing image…</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className={styles.bottom}>
+        <div className={styles.tools} role="group" aria-label={label + ' formatting'}>
+          {tools.map(({ label: tool, icon, open, sample, close, block }) =>
+            <IconButton key={tool} icon={icon} label={tool} disabled={disabled}
+              onClick={() => insert(open, sample, close, block)}/>)}
+          <IconButton label="Insert image" icon={ImagePlus} disabled={disabled} onClick={() => file.current?.click()}/>
+          <input type="file" hidden ref={file} aria-label={label + ' image'} accept="image/png,image/jpeg,image/webp"
+            onChange={e => {
+              const selected = e.target.files?.[0]
+              e.target.value = ''
+              if (selected) void attach(selected)
+            }}/>
         </div>
-        <textarea ref={field} id={'side-' + label} aria-label={label} required readOnly={disabled}
-          maxLength={4000} rows={4} value={value} onChange={e => { change(e.target.value); setError('') }}
-          placeholder={label === 'Question' ? 'What do you want to remember?' : 'Write a clear, concise answer'}
-          onKeyDown={e => {
-            if (!markdown || disabled || !(e.ctrlKey || e.metaKey)) return
-            const key = e.key.toLowerCase()
-            if (key !== 'b' && key !== 'i') return
-            e.preventDefault()
-            const { open, sample, close } = tools[key === 'b' ? 0 : 1]
-            insert(open, sample, close)
-          }}
-          onPaste={e => {
-            const image = e.clipboardData.files[0]
-            if (!image || !markdown) return
-            e.preventDefault()
-            void attach(image)
-          }}/>
-        {processing && <p role="status">Preparing image…</p>}
-        {error && <p role="alert">{error}</p>}
-      </div>
-      <div className={styles.preview}>
-        <span><Eye size={15}/>Live preview</span>
-        <div className={styles.paper} aria-label={label + ' preview'} role="region" tabIndex={0}>
-          {value.trim() ? <CardContent text={value} markdown={markdown} images={images}/>
-            : <span>{label} preview</span>}
-        </div>
+        <span className={styles.count} data-near-limit={value.length >= 3600}>{value.length.toLocaleString('en-US')}<span> / 4,000</span></span>
       </div>
     </div>
   )

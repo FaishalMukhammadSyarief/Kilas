@@ -34,7 +34,7 @@ function NavGroup({ items, docked, onNavigate }: Pick<SidebarProps, 'docked' | '
     <div className={styles.destinations}>
       {items.map(({ to, label, icon: Icon }) => (
         <Tooltip key={to} text={docked ? label : ''}>
-          <Link className={styles.link} to={to} onClick={onNavigate} aria-label={label}
+          <Link className={styles.link} to={to} state={{ sidebar: true }} onClick={onNavigate} aria-label={label}
               aria-current={to === location ? 'page' : undefined}>
             <Icon size={20} strokeWidth={1.8} aria-hidden />
             <span className={styles.label}>{label}</span>
@@ -80,7 +80,7 @@ export function Sidebar({ docked = false, onToggle, onNavigate, folderPreview }:
       </div>
       <div className={styles.bottom}>
         <Tooltip text={docked ? 'Settings' : ''}>
-          <NavLink className={styles.link} to="/settings" onClick={onNavigate} aria-label="Settings">
+          <NavLink className={styles.link} to="/settings" state={{ sidebar: true }} onClick={onNavigate} aria-label="Settings">
             <Settings size={20} strokeWidth={1.8} aria-hidden />
             <span className={styles.label}>Settings</span>
           </NavLink>

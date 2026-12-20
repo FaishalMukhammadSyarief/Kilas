@@ -14,6 +14,7 @@ import { EmptyLab, ToastLab } from './FeedbackLab'
 import { DropzoneLab, TextareaLab } from './FieldLab'
 import { ProgressLab, RatingLab, SurfaceLab } from './StudyLab'
 import { MotionLab } from './MotionLab'
+import { PrintLab } from './PrintLab'
 import { Masthead } from './Masthead'
 import { Palette, Typography } from './Specimens'
 import styles from './DesignLab.module.css'
@@ -61,10 +62,8 @@ function Controls() {
     <Card>
       <div className={styles.heading}>
         <h2>Form controls</h2>
-        <Dropdown aria-label="Input state" onChange={event => setInvalid(event.target.value === 'Error')}>
-          <option>Default</option>
-          <option>Error</option>
-        </Dropdown>
+        <Dropdown aria-label="Input state" value={invalid ? 'Error' : 'Default'} onChange={value => setInvalid(value === 'Error')}
+          options={['Default', 'Error']} />
       </div>
       <Stack>
         <Input label="Search" type="search" placeholder="Search decks…" icon={Search}
@@ -116,11 +115,8 @@ function States() {
     <Card>
       <div className={styles.heading}>
         <h2>Feedback</h2>
-        <Dropdown aria-label="Feedback state" onChange={event => setState(event.target.value)}>
-          <option>Messages</option>
-          <option>Empty</option>
-          <option>Loading</option>
-        </Dropdown>
+        <Dropdown aria-label="Feedback state" value={state} onChange={setState}
+          options={['Messages', 'Empty', 'Loading']} />
       </div>
       {state === 'Messages' && (
         <Stack>
@@ -178,6 +174,7 @@ export default function DesignLab() {
     <Stack className={styles.lab}>
       <Masthead />
       <MotionLab />
+      <PrintLab />
       <Grid>
         <Palette />
         <Typography />

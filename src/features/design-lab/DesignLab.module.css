@@ -42,7 +42,7 @@
   min-height: 32px;
   margin-bottom: var(--space-5);
 }
-.heading button { margin-block: -4px; }
+.heading button:not([role], [aria-haspopup=menu]) { margin-block: -4px; }
 .palette, .typefaces {
   display: grid;
   gap: var(--space-3);

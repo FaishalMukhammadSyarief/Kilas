@@ -1,66 +1,117 @@
 import { playSound, prepareSound } from '../../shared/sound/sound'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Bookmark, Check, Clock3, Layers, Library, Play, Shuffle, Zap, X } from 'lucide-react'
-import type { Mode, Selection, Session } from '../../data/model'
+import { ChevronDown, Clock3, Layers, Library, Play, Shuffle, SlidersHorizontal, X } from 'lucide-react'
+import type { Flashcard, Session } from '../../data/model'
 import { scopeKey, selectCards, selectionOf } from '../../data/queues'
 import { begin } from '../../data/sessions'
+import { Menu } from '../../shared/ui/ActionMenu'
+import { DeckIcon } from '../../shared/ui/Deck'
 import { Dialog } from '../../shared/ui/Overlays'
+import { Progress } from '../../shared/ui/Progress'
 import { Button, Choice } from '../../shared/ui/Controls'
 import { useCollection } from '../decks/collection'
-import { countLabel } from '../decks/decks'
-import { modeName, modes } from './modes'
-import { ModeArt } from './ModeArt'
+import { artwork, countLabel } from '../decks/decks'
+import { choices, modeIcons, modeName, modes } from './modes'
+import { SessionCards, type Preview } from './SessionCards'
+import { SessionSettings, type Options } from './SessionSettings'
 import styles from './StudySetup.module.css'
 
-const choices = [
-  { id: 'all', label: 'All cards', icon: Layers },
-  { id: 'bookmarked', label: 'Bookmarked', icon: Bookmark },
-  { id: 'difficult', label: 'Difficult', icon: Zap },
-  { id: 'due', label: 'Due now', icon: Clock3 },
-] as const
+const defaults: Options = { filter: 'all', size: 'all' }
+
+function previewCards(cards: Flashcard[], order: string[] | undefined, limit: number) {
+  if (!order) return cards.slice(0, limit)
+  // Keep the draw stable across collection refreshes, dropping cards that no longer match.
+  const remaining = new Map(cards.map(card => [card.id, card]))
+  const result: Flashcard[] = []
+  for (const id of order) {
+    const card = remaining.get(id)
+    if (card) result.push(card)
+    remaining.delete(id)
+    if (result.length === limit) return result
+  }
+  return result.concat([...remaining.values()]).slice(0, limit)
+}
+
+function ResumeSessions({ sessions }: { sessions: Session[] }) {
+  const navigate = useNavigate()
+  const items = sessions.map(session => {
+    const label = choices.find(choice => choice.id === selectionOf(session))!.label
+    const progress = session.mode === 'free' ? session.seen?.length + ' seen' : session.queue.length + ' left'
+    return {
+      value: session.id,
+      label: modeName(session.mode) + ' · ' + label + ' · ' + progress,
+      run: () => navigate('/study/' + session.id, { replace: true }),
+    }
+  })
+  if (!items.length) return null
+  if (items.length === 1) return (
+    <Link className={styles.resume} to={'/study/' + items[0].value} replace aria-label={'Resume ' + items[0].label}>
+      <Play size={15} aria-hidden/>Resume <span>{items[0].label}</span>
+    </Link>
+  )
+  return (
+    <Menu label="Resume session" className={styles.resume} items={items}>
+      <Play size={15} aria-hidden/>Resume ({items.length})<ChevronDown size={15} aria-hidden/>
+    </Menu>
+  )
+}
 
 export function StudySetup() {
-  const { cards, decks, sessions, now, notify } = useCollection()
+  const { cards, decks, sessions, now, notify, week, preferences } = useCollection()
+  const reviewed = week[week.length - 1]
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const deckId = params.get('deck') ?? undefined
   const deck = decks.find(d => d.id === deckId && !d.archived)
   const back = deck ? '/deck/' + deck.id : '/today'
-  const counts = choices.map(choice => ({ ...choice,
-    count: selectCards(cards, decks, deckId, choice.id, new Date(now)).length }))
-  const [mode, setMode] = useState<Mode>(counts[3].count ? 'review' : 'free')
-  const [filter, setFilter] = useState<Selection>('all')
-  const [size, setSize] = useState('all')
-  const [custom, setCustom] = useState('')
-  const [shuffle, setShuffle] = useState(false)
+  const groups = choices.map(choice => ({
+    ...choice, cards: selectCards(cards, decks, deckId, choice.id, new Date(now)),
+  }))
+  const [mode, setMode] = useState<typeof modes[number]['id']>(groups.find(g => g.id === 'due')!.cards.length ? 'review' : 'free')
+  const [previousPreview, setPreviousPreview] = useState<Preview>()
+  const [options, setOptions] = useState(defaults)
+  const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState<Session>()
   const [busy, setBusy] = useState(false)
-  const selection = mode === 'review' ? 'due' : filter
-  const total = counts.find(c => c.id === selection)!.count
-  const limit = size === 'all' ? total : Math.min(total, Number(size === 'custom' ? custom : size))
-  const valid = Number.isInteger(limit) && limit > 0
-  const paused = sessions.filter(s => s.deckId === deckId && s.queue.length)
+  const [starting, setStarting] = useState<string>()
+  const scheduled = mode === 'review'
+  const selection = scheduled ? 'due' : options.filter
+  const { cards: candidates, label } = groups.find(g => g.id === selection)!
+  const total = candidates.length
+  const order = scheduled ? undefined : options.order
+  const limit = options.size === 'all' ? total : Math.min(options.size, total)
+  const preview = previewCards(candidates, order, limit)
+  const currentPreview = { mode, cards: preview, queueKey: selection + limit + preview[0]?.id }
+  const paused = sessions.filter(s => s.id !== starting && s.deckId === deckId && s.queue.length)
   const existing = paused.find(s => scopeKey(s) === scopeKey({ mode, deckId, selection }))
 
+  // Only launch once the live collection includes the first question.
   useEffect(() => {
-    window.scrollTo(0, 0)
+    if (starting && sessions.some(s => s.id === starting)) {
+      navigate('/study/' + starting, { replace: true, state: { startSession: true } })
+    }
+  }, [starting, sessions, navigate])
+
+  useEffect(() => {
     function escape(e: KeyboardEvent) {
-      if (!confirm && e.key === 'Escape') navigate(back, { replace: true })
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) navigate(back, { replace: true })
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [back, navigate, confirm])
+  }, [back, navigate])
 
   async function start() {
-    if (!valid || busy) return
+    if (!limit || busy) return
     const sound = prepareSound()
     setBusy(true)
     try {
-      const id = await begin(mode, deckId, { size: limit, selection, shuffle, replace: confirm })
+      const id = await begin(mode, deckId, {
+        size: limit, selection, order: order ? preview.map(card => card.id) : undefined, replace: confirm,
+      })
       if (id) {
         sound?.('page')
-        navigate('/study/' + id, { replace: true })
+        setStarting(id)
       } else notify({ tone: 'archive', message: 'No matching cards are available now.' })
     } catch {
       notify({ tone: 'error', message: 'Could not start. Check the latest session and try again.' })
@@ -74,69 +125,54 @@ export function StudySetup() {
   return (
     <main className={styles.setup}>
       <header>
-        <Link to={back} className={styles.brand}>kilas<span>.</span></Link>
+        <Link to={back} className={styles.brand} data-wordmark>kilas<span>.</span></Link>
+        <ResumeSessions sessions={paused} />
         <Button variant="ghost" onClick={() => navigate(back, { replace: true })}><X size={17}/>Close</Button>
       </header>
-      <div className={styles.heading}>
-        <h1>Study setup<span>.</span></h1>
-        <p><Library size={17}/>{deck?.name ?? 'All decks'}</p>
-      </div>
-      {paused.length > 0 && <div className={styles.resume}>
-        {paused.map(s => <Link key={s.id} to={'/study/' + s.id} replace>
-          <Play size={15}/> Resume {modeName(s.mode)} · {choices.find(c => c.id === selectionOf(s))?.label}
-          <span>{s.mode === 'free' ? s.seen?.length + ' seen' : s.queue.length + ' left'}</span>
-        </Link>)}
-      </div>}
-      <div className={styles.modes} role="group" aria-label="Learning mode">
-        {modes.map(m => <button key={m.id} aria-pressed={m.id === mode} onClick={() => {
-          if (mode !== m.id) playSound('detent')
-          setMode(m.id)
-          setSize('all')
-        }}>
-          <ModeArt mode={m.id}/>
-          <span><strong>{m.title}</strong>{m.copy}</span>
-          <i>{m.id === mode && <Check size={14} strokeWidth={3}/>}</i>
-        </button>)}
-      </div>
-      <section className={styles.panel}>
-        <h2>Choose cards</h2>
-        <div className={styles.filters} role="group" aria-label="Card selection">
-          {counts.map(({ id, icon: Icon, count, label }) => (
-            <button key={id} aria-pressed={id === selection} disabled={mode === 'review' && id !== 'due'}
-              onClick={() => { setFilter(id); setSize('all') }}>
-              <Icon size={17}/>{label}<span>{count}</span>
-            </button>
+      <div className={styles.content}>
+        <h1>
+          <DeckIcon deckId={deck?.id} {...(deck ? artwork[deck.art] : { icon: Library, color: 'var(--color-mustard)' })} />
+          <span title={deck?.name}>{deck?.name ?? 'All decks'}<span>.</span></span>
+        </h1>
+        <div className={styles.modes} role="radiogroup" aria-label="Learning mode" aria-describedby="mode-description">
+          {modes.map(({ id, title }) => (
+            <Choice key={id} type="radio" name="mode" label={title.replace(' ', '\n')} icon={modeIcons[id]} checked={mode === id}
+              onChange={() => {
+                playSound('detent')
+                setPreviousPreview(currentPreview)
+                setMode(id)
+                setOptions({ ...options, size: 'all' })
+              }} />
           ))}
         </div>
-        <p>{mode === 'review' ? 'Only due cards update your schedule and daily goal.'
-          : selection === 'difficult' ? 'Cards last rated Again, Hard or Not yet.'
-          : 'Your review schedule and daily goal stay unchanged.'}</p>
-        <div className={styles.bottom}>
-          <div>
-            <div className={styles.sizeHeading}>
-              <h2>Session size</h2>
-              {mode !== 'review' && <Choice type="switch" label="Shuffle" icon={Shuffle} checked={shuffle}
-                onChange={e => setShuffle(e.target.checked)}/>}
-            </div>
-            <div className={styles.sizes} role="group" aria-label="Session size">
-              {['all', '5', '10', '20'].map(n => <button key={n} aria-pressed={size === n}
-                disabled={n !== 'all' && Number(n) > total && size !== n} onClick={() => setSize(n)}>
-                {n === 'all' ? 'All' : n}
-              </button>)}
-              <input aria-label="Custom size" type="number" min={1} max={total || 1} placeholder="Custom"
-                value={size === 'custom' ? custom : ''} onChange={e => { setSize('custom'); setCustom(e.target.value) }}/>
-            </div>
+        <p id="mode-description" className={styles.description} aria-live="polite">{modes.find(m => m.id === mode)!.copy}</p>
+        <SessionCards current={currentPreview} previous={previousPreview} onSettled={() => setPreviousPreview(undefined)} />
+        <div className={styles.footer}>
+          <div className={styles.summary} role="status">
+            {limit > 0 && <>
+              <strong><Layers size={17} aria-hidden/>{countLabel(limit, 'card')}{selection !== 'all' && ' · ' + label}</strong>
+              <span><Clock3 size={16} aria-hidden/>About {Math.ceil(limit / 2)} min</span>
+              {order && <span><Shuffle size={16} aria-hidden/>{limit < total ? 'Random ' + limit + ' of ' + total : 'Shuffled'}</span>}
+            </>}
+            {scheduled && total <= 1 && <div className={styles.goal}>
+              {reviewed} / {preferences.goal} reviewed
+              <Progress label="Daily goal" value={Math.min(reviewed, preferences.goal)} max={preferences.goal} />
+            </div>}
           </div>
-          <Button arrow size="large" disabled={!valid || busy} onClick={() => existing ? setConfirm(existing) : start()}>
-            {total === 0 ? 'No matching cards' : !valid ? 'Choose a size' :
-              (existing ? 'Restart' : 'Start') + ' · ' + countLabel(limit, 'card')}
+          {(!scheduled || total > 1) && <Button variant="secondary" size="large" aria-haspopup="dialog" onClick={() => setEditing(true)}>
+            <SlidersHorizontal size={17} aria-hidden/>Customize
+          </Button>}
+          <Button arrow size="large" disabled={!limit || busy || !!starting} onClick={() => existing ? setConfirm(existing) : start()}>
+            {existing ? 'Restart session' : 'Start session'}
           </Button>
         </div>
-      </section>
+      </div>
+      {editing && <SessionSettings options={options} scheduled={scheduled} groups={groups}
+        onApply={setOptions} onClose={() => setEditing(false)} />}
       {confirm && <Dialog title="Restart this session?" canDismiss={() => !busy} onClose={() => setConfirm(undefined)}>
         {close => <>
           <p>Your unfinished queue will be replaced. Past ratings and review dates will stay saved.</p>
-          <div className={styles.resume}>
+          <div className={styles.actions}>
             <Button disabled={busy} variant="secondary" onClick={close}>Cancel</Button>
             <Button disabled={busy} onClick={start}>Restart session</Button>
           </div>

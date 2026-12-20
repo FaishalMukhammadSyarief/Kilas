@@ -32,9 +32,8 @@ export function MotionLab() {
   return (
     <section className={styles.bar} aria-label="Motion preview">
       <div className={styles.title}><Activity size={18} aria-hidden />Motion preview</div>
-      <Dropdown aria-label="Animation speed" disabled={reduced} value={speed} onChange={event => setSpeed(event.target.value)}>
-        <option value="1">1×</option><option value="2">0.5×</option><option value="4">0.25×</option>
-      </Dropdown>
+      <Dropdown aria-label="Animation speed" disabled={reduced} value={speed} onChange={setSpeed}
+        options={[{ value: '1', label: '1×' }, { value: '2', label: '0.5×' }, { value: '4', label: '0.25×' }]} />
       <Choice type="switch" label={system ? 'Reduced by system' : 'Reduced motion'} disabled={system}
         checked={reduced} onChange={event => setReduce(event.target.checked)} />
       <div className={styles.replay}>

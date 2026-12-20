@@ -7,15 +7,15 @@ import { useCollection } from './collection'
 import { artwork, countLabel, mastery, type Deck } from './decks'
 import styles from './DeckGallery.module.css'
 
-type Props = { decks: Deck[]; layout?: LayoutMode }
+type Props = { decks: Deck[]; layout?: LayoutMode; stagger?: boolean }
 
-export function DeckGallery({ decks, layout = 'grid' }: Props) {
+export function DeckGallery({ decks, layout = 'grid', stagger }: Props) {
   const { inspect, edit, archive, bookmark } = useCollection()
   return (
-    <ul className={styles.gallery} data-layout={layout}>
+    <ul className={styles.gallery} data-layout={layout} data-page-group={stagger || undefined}>
       {decks.map(deck => (
         <li key={deck.id} className={styles.item}>
-          <DeckCard {...artwork[deck.art]} aria-haspopup={undefined} className={styles.card} onClick={() => inspect(deck)}>
+          <DeckCard {...artwork[deck.art]} deckId={deck.id} aria-haspopup={undefined} className={styles.card} onClick={() => inspect(deck)}>
             <span className={styles.details}>
               <strong>{deck.name}</strong>
               <span className={styles.count}>

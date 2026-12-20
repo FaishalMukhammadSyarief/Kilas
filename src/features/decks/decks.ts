@@ -16,6 +16,10 @@ export const artwork = {
 
 export type Deck = DeckRecord & { cards: number; due: number; mastered: number }
 
+export function formatCardNumber(n: number) {
+  return String(n).padStart(2, '0')
+}
+
 export function countLabel(n: number, unit: string) {
   return n + ' ' + unit + (n === 1 ? '' : 's')
 }

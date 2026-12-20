@@ -1,0 +1,144 @@
+/* Capture content separately so a long list never stretches into a short page.
+   The sidebar, drawer and notifications stay live outside these snapshots. */
+:root[data-navigation] {
+  view-transition-name: none;
+  --duration: 600ms;
+  --handoff: 145ms;
+  --settle: calc(var(--duration) - var(--handoff));
+  --glide: cubic-bezier(.32, .2, .2, 1);
+}
+:root[data-back] {
+  --handoff: 120ms;
+}
+:root[data-navigation=deck] {
+  --enter: min(5vw, 52px) 0;
+  --exit: -22px 0;
+  --duration: 650ms;
+}
+:root[data-navigation=deck][data-back] {
+  --enter: -24px 0;
+  --exit: min(5vw, 52px) 0;
+  --duration: 550ms;
+}
+:root[data-navigation=study] {
+  --enter: 0 28px;
+  --exit: 0 -16px;
+  --duration: 750ms;
+}
+:root[data-navigation=study][data-resume] { --duration: 700ms; }
+:root[data-navigation=study][data-back] {
+  --enter: 0 -16px;
+  --exit: 0 28px;
+  --duration: 650ms;
+}
+
+:root[data-phase=out] main { view-transition-name: page-out; }
+:root[data-phase=in] main { view-transition-name: page-in; }
+:root[data-phase=out] #main > * > header { view-transition-name: heading-out; }
+:root[data-phase=in] #main > * > header { view-transition-name: heading-in; }
+[data-shared-period] { display: inline-block; view-transition-name: title-period; }
+:root[data-navigation=study] aside { view-transition-name: navigation-rail; }
+@media (min-width: 768px) {
+  :root[data-navigation=study] :is([data-mode=expanded], main) [data-wordmark] {
+    view-transition-name: wordmark;
+  }
+}
+[data-shared-tile] { view-transition-name: deck-tile; }
+:root[data-panel] [data-study-panel] { view-transition-name: study-panel; }
+
+:root[data-navigation]::view-transition { pointer-events: none; }
+:root[data-navigation]::view-transition-group(*) {
+  animation-duration: var(--duration);
+  animation-timing-function: var(--glide);
+}
+::view-transition-old(page-out), ::view-transition-old(heading-out) {
+  animation: pageLeave 210ms ease-out both;
+}
+::view-transition-new(page-in), ::view-transition-new(heading-in) {
+  animation: pageArrive var(--settle) var(--glide) var(--handoff) both;
+}
+::view-transition-old(heading-out) { animation-duration: 170ms; }
+::view-transition-new(heading-in) { animation-delay: 110ms; }
+@keyframes pageLeave {
+  to { opacity: 0; translate: var(--exit); }
+}
+@keyframes pageArrive {
+  from { opacity: 0; translate: var(--enter); }
+}
+
+/* Move one opaque glyph for the whole arc, independent of the section fades. */
+:root[data-navigation=menu]::view-transition-group(title-period) {
+  z-index: 1;
+  animation-timing-function: cubic-bezier(.4, 0, .25, 1);
+}
+::view-transition-old(title-period), ::view-transition-new(title-period) {
+  animation: none;
+  mix-blend-mode: normal;
+  height: 100%;
+}
+::view-transition-new(title-period) { opacity: 0; }
+::view-transition-old(title-period):only-child { animation: fadeOut 200ms ease-out both; }
+::view-transition-new(title-period):only-child { opacity: 1; }
+::view-transition-image-pair(title-period) {
+  transform-origin: 50% 80%;
+  animation: hop var(--duration) ease-in-out;
+}
+@keyframes hop {
+  46% { translate: 0 -9px; scale: 1.1; }
+}
+
+/* The selected stack lifts from the gallery and lands beside the title. */
+:root[data-navigation]::view-transition-group(deck-tile) {
+  z-index: 3;
+  animation-timing-function: cubic-bezier(.28, .35, .22, 1);
+}
+::view-transition-image-pair(deck-tile) {
+  animation: carryTile var(--duration) ease-in-out;
+}
+:root[data-back]::view-transition-image-pair(deck-tile) { animation-direction: reverse; }
+::view-transition-old(deck-tile):only-child { animation: pageLeave 210ms ease-in both; }
+::view-transition-new(deck-tile):only-child { animation: pageArrive var(--settle) var(--glide) 110ms both; }
+@keyframes carryTile {
+  35% { translate: 0 -10px; rotate: -7deg; scale: 1.08; }
+}
+
+/* Keep the text and illustrations at their natural proportions as the review
+   panel becomes the preview frame. The chrome retreats independently. */
+::view-transition-group(study-panel) { z-index: 2; }
+::view-transition-image-pair(study-panel) {
+  overflow: clip;
+  border-radius: var(--radius-card);
+  background: var(--color-petrol);
+}
+::view-transition-old(study-panel), ::view-transition-new(study-panel) {
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+}
+::view-transition-old(study-panel) {
+  animation: fadeOut 220ms ease-out both;
+}
+::view-transition-new(study-panel) {
+  animation: openLandscape 610ms var(--glide) 80ms both;
+}
+:root[data-back]::view-transition-old(study-panel) {
+  animation: openLandscape 440ms cubic-bezier(.6, 0, .9, .6) reverse both;
+}
+:root[data-back]::view-transition-new(study-panel) {
+  animation: fadeOut 315ms ease-in 200ms reverse both;
+}
+@keyframes openLandscape {
+  from { clip-path: circle(0% at 80% 50%); }
+  to { clip-path: circle(120% at 80% 50%); }
+}
+@keyframes fadeOut { to { opacity: 0; } }
+::view-transition-old(navigation-rail) { animation: tuckRail 360ms ease-in both; }
+::view-transition-new(navigation-rail) { animation: tuckRail 480ms cubic-bezier(.8, 0, .68, .8) 90ms reverse both; }
+::view-transition-group(wordmark) { z-index: 3; }
+::view-transition-old(wordmark), ::view-transition-new(wordmark) {
+  height: 100%;
+  object-fit: contain;
+}
+@keyframes tuckRail {
+  to { opacity: 0; translate: -32px 0; }
+}

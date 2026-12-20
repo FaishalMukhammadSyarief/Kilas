@@ -32,14 +32,12 @@ export function Palette() {
     <Card>
       <div className={styles.heading}>
         <h2>Color palette</h2>
-        <Dropdown aria-label="Color format" value={format} onChange={event => {
-          setFormat(event.target.value)
+        <Dropdown aria-label="Color format" value={format} onChange={value => {
+          setFormat(value)
           setCopied('')
           setFailed('')
-        }}>
-          <option value="HEX">HEX</option>
-          <option value="RGB">RGB</option>
-        </Dropdown>
+        }}
+          options={['HEX', 'RGB']} />
       </div>
       <div className={styles.palette}>
         {palette.map(({ name, token, hex, rgb }) => {

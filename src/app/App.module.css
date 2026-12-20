@@ -1,5 +1,7 @@
 .workspace {
   --sidebar-width: 240px;
+  --brand-height: 64px;
+  --sidebar-gap: var(--space-3);
   --sidebar-motion: 240ms ease-in-out;
   --label-motion: 160ms ease-out 70ms;
 }
@@ -38,13 +40,13 @@
   height: calc(100dvh - 2 * var(--page-padding));
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--sidebar-gap);
   transition: flex-basis var(--sidebar-motion);
 }
 .identity {
   display: flex;
   align-items: center;
-  flex: 0 0 64px;
+  flex: 0 0 var(--brand-height);
   justify-content: center;
   background: var(--color-sidebar);
   border-radius: var(--radius-card);
@@ -221,8 +223,8 @@
 }
 @media (min-width: 768px) and (max-height: 615px) {
   .nav { --item-height: 36px; --row-gap: 2px; }
-  .sidebar, .upper, .nav { gap: var(--space-2); }
-  .identity { flex-basis: 52px; }
+  .workspace { --brand-height: 52px; --sidebar-gap: var(--space-2); }
+  .upper, .nav { gap: var(--sidebar-gap); }
   .identity .brand { font-size: 2rem; }
   .island { padding-block: var(--space-2); }
   .bottom { padding-block: 6px; }

@@ -27,7 +27,7 @@
   --color-success: light-dark(#31674e, #a1d6ab);
   --color-warning: light-dark(#805408, #f4c975);
   --color-error: light-dark(#ac3e28, #ff9f87);
-  --color-focus: light-dark(#ad3f25, var(--color-mustard));
+  --color-focus: var(--color-selection-edge);
   --color-hover: color-mix(in srgb, var(--color-text) 8%, transparent);
   --color-scrim: rgb(14 30 27 / 48%);
 

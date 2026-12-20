@@ -12,7 +12,7 @@ type Mode = 'expanded' | 'dock'
 
 function Wordmark() {
   return (
-    <span className={styles.brand} role="img" aria-label="Kilas">
+    <span className={styles.brand} data-wordmark role="img" aria-label="Kilas">
       k<span className={styles.letters}><span>ilas</span></span><span className={styles.period}>.</span>
     </span>
   )
@@ -36,32 +36,10 @@ function PageContent() {
   const previousPath = useRef(pathname)
 
   useLayoutEffect(() => {
-    window.scrollTo(0, 0)
-    const entrances: Animation[] = []
     if (previousPath.current !== '/' && previousPath.current !== pathname) {
-      const content = main.current!
-      content.focus({ preventScroll: true })
-      const factor = Number(getComputedStyle(content).getPropertyValue('--motion-factor'))
-      if (factor) {
-        // Reveal sections in reading order, keeping collections together regardless of size.
-        const sections = content.querySelectorAll(
-          ':scope > * > :not([data-page-group]), [data-page-group] > :not([data-page-group])',
-        )
-        sections.forEach((section, index) => {
-          const frames = section.matches('ul, :has(ul)')
-            ? [{ opacity: 0 }, { opacity: 1 }]
-            : [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]
-          entrances.push(section.animate(frames, {
-            duration: 400 * factor,
-            delay: Math.min(index, 4) * 70 * factor,
-            easing: 'cubic-bezier(.22,.7,.25,1)',
-            fill: 'backwards',
-          }))
-        })
-      }
+      main.current?.focus({ preventScroll: true })
     }
     previousPath.current = pathname
-    return () => entrances.forEach(animation => animation.cancel())
   }, [pathname])
 
   return (

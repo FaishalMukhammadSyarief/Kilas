@@ -74,17 +74,15 @@ function CollectionView({ scope, title, section, layout, setLayout, sort, setSor
           <Input label="" aria-label="Search decks" type="search" icon={Search} placeholder="Search decks…"
             value={query} onChange={event => setQuery(event.target.value)} />
           <Dropdown aria-label="Filter decks" icon={SlidersHorizontal} value={filter}
-            onChange={event => setFilter(event.target.value as keyof typeof filters)}>
-            {Object.keys(filters).filter(key => !(archive && key === 'Due now')).map(key => <option key={key}>{key}</option>)}
-          </Dropdown>
+            onChange={value => setFilter(value as keyof typeof filters)}
+            options={Object.keys(filters).filter(key => !(archive && key === 'Due now'))} />
           <Dropdown aria-label="Sort decks" icon={ArrowDownWideNarrow} value={sort}
-            onChange={event => setSort(event.target.value as keyof typeof orders)}>
-            {Object.keys(orders).map(key => <option key={key}>{key}</option>)}
-          </Dropdown>
+            onChange={value => setSort(value as keyof typeof orders)}
+            options={Object.keys(orders)} />
           <LayoutSwitch compact value={layout} onChange={setLayout} />
         </div>
       )}
-      {results.length > 0 ? <DeckGallery decks={results} layout={layout} /> : (
+      {results.length > 0 ? <DeckGallery decks={results} layout={layout} stagger /> : (
         <div className={styles.empty}>
           {scope.length > 0 ? (
             <EmptyState scene="search" title="No matching decks" description="Try another name or clear your search and filters.">

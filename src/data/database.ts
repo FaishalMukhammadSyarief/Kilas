@@ -82,16 +82,19 @@ export async function readCollection(today: string, now = Date.now()) {
     const byDeck = new Map(decks.map(d => [d.id, d]))
     const byCard = new Map(cards.map(c => [c.id, c]))
     const totals = new Map(decks.map(deck => [deck.id, { cards: 0, due: 0, mastered: 0 }]))
+    // Count within each full deck in creation order, before filters or scheduling.
+    const cardNumbers = new Map<string, number>()
     for (const card of cards) {
       const total = totals.get(card.deckId)
       if (!total) continue
       total.cards++
+      cardNumbers.set(card.id, total.cards)
       if (dueNow(card, today, now)) total.due++
       if (card.interval >= 7) total.mastered++
     }
     return {
       decks: decks.map(deck => ({ ...deck, ...totals.get(deck.id)! })),
-      cards, folders, preferences, today, now,
+      cards, cardNumbers, folders, preferences, today, now,
       sessions: sessions.filter(s => sessionState(s, byDeck, byCard, today, now) !== 'unavailable'),
       week: days.map(day => history.find(h => h.day === day)?.count ?? 0),
     }

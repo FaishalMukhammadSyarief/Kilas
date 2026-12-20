@@ -1,6 +1,10 @@
 .form, .folder { display: grid; gap: var(--space-5); min-width: 0; }
 .folder { gap: var(--space-2); font: var(--type-label); }
-.folder select { min-width: 0; width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.folder [aria-haspopup=menu] {
+  min-height: 42px;
+  background: var(--color-surface);
+  border-color: var(--color-control-border);
+}
 .actions { justify-content: end; }
 .picker {
   display: grid;

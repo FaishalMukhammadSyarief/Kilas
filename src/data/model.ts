@@ -55,6 +55,8 @@ export type Session = {
   reversed?: boolean
   seen?: string[]
   queue: string[]
+  // Legacy queue positions, accepted in existing sessions and backups.
+  cardNumbers?: number[]
   done: number
   retries: number
   updated: number

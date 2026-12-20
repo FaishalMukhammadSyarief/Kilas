@@ -55,7 +55,7 @@ function Queue({ decks, session }: { decks: Deck[]; session?: Session }) {
   const navigate = useNavigate()
   const due = decks.reduce((sum, deck) => sum + deck.due, 0)
   return (
-    <section className={styles.queue}>
+    <section className={styles.queue} data-study-panel>
       <ReviewArt />
       <div className={styles.kicker}><Layers size={17} />Daily review</div>
       <h2><span>{due}</span> {due === 1 ? 'card' : 'cards'} due</h2>
@@ -105,7 +105,7 @@ export function Today() {
 
   return (
     <div className={page.page}>
-      <header className={page.heading}>
+      <header className={`${page.heading} ${styles.heading}`}>
         <h1>Today<span>.</span></h1>
         <div className={styles.date}><CalendarDays size={16} />
           {today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}

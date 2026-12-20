@@ -52,28 +52,23 @@ export function Settings() {
           <span className={styles.icon}><SunMoon size={22} /></span>
           <div><h2>Theme</h2><p>Choose a light or dark theme, or follow your system.</p></div>
           <Dropdown icon={themes[preferences.theme]} aria-label="Theme" value={preferences.theme}
-            onChange={event => update({ theme: event.target.value as Preferences['theme'] })}>
-            {Object.entries(themes).map(([name, Icon]) => (
-              <option key={name} value={name}>
-                <Icon size={17} aria-hidden />{name[0].toUpperCase() + name.slice(1)}
-              </option>
-            ))}
-          </Dropdown>
+            onChange={value => update({ theme: value as Preferences['theme'] })}
+            options={Object.entries(themes).map(([name, Icon]) => ({
+              value: name, label: name[0].toUpperCase() + name.slice(1), icon: <Icon size={16} aria-hidden />,
+            }))} />
         </div>
         <div className={styles.row}>
           <span className={styles.icon}><Target size={22} /></span>
           <div><h2>Daily goal</h2><p>Count completed reviews toward your daily target.</p></div>
-          <Dropdown aria-label="Daily goal" value={preferences.goal} onChange={e => update({ goal: Number(e.target.value) })}>
-            {goals.map(n => <option key={n} value={n}>{n} cards</option>)}
-          </Dropdown>
+          <Dropdown aria-label="Daily goal" value={preferences.goal} onChange={value => update({ goal: Number(value) })}
+            options={goals.map(n => ({ value: n, label: `${n} cards` }))} />
         </div>
         <div className={styles.row}>
           <span className={styles.icon}><FlipVertical2 size={22} /></span>
           <div><h2>Card flip</h2><p>Choose how flashcards turn over during study.</p></div>
           <Dropdown aria-label="Card flip" value={preferences.direction}
-            onChange={e => update({ direction: e.target.value as Preferences['direction'] })}>
-            <option value="vertical">Vertical</option><option value="horizontal">Horizontal</option>
-          </Dropdown>
+            onChange={value => update({ direction: value as Preferences['direction'] })}
+            options={[{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }]} />
         </div>
         <SoundSettings />
         <Transfer />

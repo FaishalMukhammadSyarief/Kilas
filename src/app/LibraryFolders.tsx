@@ -34,7 +34,7 @@ export function LibraryFolders({ folders, onAdd, docked, onNavigate }: FolderPre
         <div className={styles.folderList}>
           {folders.map(({ id, name, color }) => (
             <Tooltip key={id} text={docked ? name : ''}>
-              <NavLink className={styles.link} to={`/library/folders/${id}`} onClick={onNavigate} aria-label={name}>
+              <NavLink className={styles.link} to={`/library/folders/${id}`} state={{ sidebar: true }} onClick={onNavigate} aria-label={name}>
                 <Folder size={18} color={colors[color]} aria-hidden />
                 <span className={styles.label}>{name}</span>
               </NavLink>
@@ -71,11 +71,10 @@ function FolderForm({ onAdd, close, folders }: FolderPreview & { close: () => vo
         <label htmlFor="folder-color">Icon color</label>
         <Folder color={colors[color]} size={20} aria-hidden />
         <Dropdown id="folder-color" aria-label="Icon color" value={color}
-          onChange={event => setColor(event.target.value as FolderRecord['color'])}>
-          {Object.entries(colors).map(([name, tone]) => (
-            <option key={name} value={name}><Folder size={16} color={tone} aria-hidden />{name}</option>
-          ))}
-        </Dropdown>
+          onChange={value => setColor(value as FolderRecord['color'])}
+          options={Object.entries(colors).map(([name, tone]) => ({
+            value: name, label: name, icon: <Folder size={16} color={tone} aria-hidden />,
+          }))} />
       </div>
       {failed && <p role="alert">Could not save folder. Please try again.</p>}
       <Button type="submit" disabled={busy || duplicate || !name.trim()}>Add folder</Button>

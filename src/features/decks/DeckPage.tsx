@@ -11,7 +11,7 @@ import { DeckIcon } from '../../shared/ui/Deck'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useCollection } from './collection'
-import { artwork, countLabel, mastery, type Deck } from './decks'
+import { artwork, countLabel, formatCardNumber, mastery, type Deck } from './decks'
 import { CardEditor } from './CardEditor'
 import page from '../../shared/ui/Page.module.css'
 import styles from './DeckPage.module.css'
@@ -21,7 +21,7 @@ function StudyBanner({ deck }: { deck: Deck }) {
   const navigate = useNavigate()
   const paused = sessions.find(s => s.deckId === deck.id && s.queue.length)
   return (
-    <section className={styles.banner}>
+    <section className={styles.banner} data-study-panel>
       <div className={styles.motif} aria-hidden><span /></div>
       <p>{countLabel(deck.cards, 'card')} · {mastery(deck)}% mastered</p>
       <h2>{deck.due ? <><span>{deck.due}</span> {deck.due === 1 ? 'card' : 'cards'} due</> : 'All caught up!'}</h2>
@@ -35,7 +35,7 @@ function StudyBanner({ deck }: { deck: Deck }) {
 
 export function DeckPage() {
   const { deckId } = useParams()
-  const { decks, cards, today, now, edit, archive, bookmark, save } = useCollection()
+  const { decks, cards, cardNumbers, today, now, edit, archive, bookmark, save } = useCollection()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All cards')
   const [editor, setEditor] = useState<Flashcard | 'new'>()
@@ -66,7 +66,7 @@ export function DeckPage() {
         ]} />
       </div>
       <header className={styles.heading}>
-        <DeckIcon {...artwork[deck.art]} />
+        <DeckIcon {...artwork[deck.art]} deckId={deck.id} />
         <h1>{deck.name}<span>.</span></h1>
         {deck.archived ? <Button onClick={() => archive(deck)}>Restore deck</Button>
           : <Button onClick={() => setEditor('new')}><Plus size={18} />Add cards</Button>}
@@ -78,34 +78,36 @@ export function DeckPage() {
           <div className={styles.tools}>
             <Input label="" icon={Search} type="search" aria-label="Search cards" placeholder="Search questions and answers…"
               value={query} onChange={e => setQuery(e.target.value)} />
-            <Dropdown aria-label="Filter cards" value={filter} onChange={e => setFilter(e.target.value)}>
-              <option>All cards</option><option>Due now</option><option>Bookmarked</option>
-            </Dropdown>
+            <Dropdown aria-label="Filter cards" value={filter} onChange={setFilter}
+              options={['All cards', 'Due now', 'Bookmarked']} />
           </div>
           {matches.length ? <ul className={styles.list}>
-            {matches.map((card, index) => (
-              <li key={card.id}>
-                <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
-                <div className={styles.copy}>
-                  <CardContent text={card.front} markdown={card.markdown} cardId={card.id}/>
-                  <CardContent text={card.back} markdown={card.markdown} cardId={card.id}/>
-                </div>
-                {!deck.archived && <>
-                  <span className={styles.due} data-due={dueNow(card, today, now)}>
-                    {dueNow(card, today, now) ? 'Due now' : card.fsrs && new Date(card.fsrs.due).toDateString() === new Date(now).toDateString()
-                      ? new Date(card.fsrs.due).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date(card.due + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </span>
-                  <div className={styles.actions}>
-                    <IconButton label="Bookmark card" aria-label={'Bookmark card ' + (index + 1)} icon={Bookmark} aria-pressed={card.bookmarked}
-                      onClick={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
-                    <ActionMenu label={'Card options ' + (index + 1)} actions={[
-                      { label: 'Edit card', icon: Pencil, run: () => setEditor(card) },
-                      { label: 'Delete card', icon: Trash2, danger: true, run: () => setRemoving(card) },
-                    ]} />
+            {matches.map(card => {
+              const number = cardNumbers.get(card.id)!
+              return (
+                <li key={card.id}>
+                  <span className={styles.number}>{formatCardNumber(number)}</span>
+                  <div className={styles.copy}>
+                    <CardContent text={card.front} markdown={card.markdown} cardId={card.id}/>
+                    <CardContent text={card.back} markdown={card.markdown} cardId={card.id}/>
                   </div>
-                </>}
-              </li>
-            ))}
+                  {!deck.archived && <>
+                    <span className={styles.due} data-due={dueNow(card, today, now)}>
+                      {dueNow(card, today, now) ? 'Due now' : card.fsrs && new Date(card.fsrs.due).toDateString() === new Date(now).toDateString()
+                        ? new Date(card.fsrs.due).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date(card.due + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                    <div className={styles.actions}>
+                      <IconButton label="Bookmark card" aria-label={'Bookmark card ' + number} icon={Bookmark} aria-pressed={card.bookmarked}
+                        onClick={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
+                      <ActionMenu label={'Card options ' + number} actions={[
+                        { label: 'Edit card', icon: Pencil, run: () => setEditor(card) },
+                        { label: 'Delete card', icon: Trash2, danger: true, run: () => setRemoving(card) },
+                      ]} />
+                    </div>
+                  </>}
+                </li>
+              )
+            })}
           </ul> : <EmptyState scene="search" title="No matching cards" description="Try another search or clear your filters.">
             <Button variant="secondary" onClick={reset}>Clear filters</Button>
           </EmptyState>}
@@ -117,7 +119,7 @@ export function DeckPage() {
           </EmptyState>
         </section>
       )}
-      {editor && <CardEditor key={deck.id} card={editor === 'new' ? undefined : editor} deckId={deck.id} deckRevision={deck.revision}
+      {editor && <CardEditor key={deck.id} card={editor === 'new' ? undefined : editor} deck={deck}
         onSaved={reset} onClose={() => setEditor(undefined)} />}
       {removing && <Dialog title="Delete this card?" canDismiss={() => !deleting} onClose={() => {
         setRemoving(undefined)

@@ -8,8 +8,14 @@ import type { Mode, Selection, Session } from './model.ts'
 type QueueChange = 'remove' | 'edit' | 'unmark' | 'reviewed'
 type Change = { before: Session; revision?: string }
 
+function replaceQueue(s: Session, queue: string[]) {
+  const next = { ...s, queue }
+  delete next.cardNumbers
+  return next
+}
+
 function withQueue(s: Session, queue: string[]) {
-  const next = { ...s, queue, revision: crypto.randomUUID() }
+  const next = { ...replaceQueue(s, queue), revision: crypto.randomUUID() }
   if (s.mode === 'free' && queue.length) {
     next.position = Math.max(0, queue.indexOf(s.queue[s.position ?? 0]))
     next.seen = [...new Set([...(s.seen ?? []).filter(id => queue.includes(id)), queue[next.position]])]
@@ -33,7 +39,7 @@ export async function updateQueues(ids: Set<string>, change: QueueChange, except
   return affected
 }
 
-type Setup = { selection: Selection; size: number; shuffle?: boolean; replace?: Session }
+type Setup = { selection: Selection; size: number; order?: string[]; replace?: Session }
 
 export function begin(mode: Mode, deckId?: string, setup?: Setup) {
   return db.transaction('rw', db.decks, db.cards, db.sessions, async () => {
@@ -68,8 +74,12 @@ export function begin(mode: Mode, deckId?: string, setup?: Setup) {
       return prior.id
     }
     if (!ids.size) return
-    const order = setup?.shuffle && mode !== 'review' ? shuffle([...ids]) : [...ids]
-    const queue = order.slice(0, setup?.size ?? ids.size)
+    // Recheck a previewed draw inside the write transaction before replacing a session.
+    if (setup?.order) {
+      check(mode !== 'review' && setup.order.length === setup.size &&
+        new Set(setup.order).size === setup.size && setup.order.every(id => ids.has(id)))
+    }
+    const queue = setup?.order ?? [...ids].slice(0, setup?.size ?? ids.size)
     if (prior) await db.sessions.delete(prior.id)
     const id = crypto.randomUUID()
     await db.sessions.add({ id, revision: crypto.randomUUID(), ...scope, queue,
@@ -95,7 +105,7 @@ export function browse(session: Session, action: Browse) {
     }
     const seen = [...new Set([...s.seen, queue[position]])]
     const finish = action === 'finish'
-    await db.sessions.put({ ...s, seen, position, queue: finish ? [] : queue, done: finish ? seen.length : 0,
+    await db.sessions.put({ ...replaceQueue(s, finish ? [] : queue), seen, position, done: finish ? seen.length : 0,
       reversed: action === 'reverse' ? !s.reversed : s.reversed, updated: Date.now(), revision: crypto.randomUUID() })
   })
 }
@@ -104,7 +114,8 @@ export type RatingResult = { accepted: true; completed: boolean } |
   { accepted: false; reason: 'stale' | 'unavailable' | 'invalid' }
 export type UndoRating = { revision: string; run: () => Promise<void> }
 
-export async function rate(session: Session, rating: Rating, remember?: (undo: UndoRating) => void): Promise<RatingResult> {
+export async function rate(session: Session, rating: Rating, remember?: (undo: UndoRating) => void,
+  shownId = session.queue[0]): Promise<RatingResult> {
   let undo: UndoRating | undefined
   const tables = [db.sessions, db.cards, db.history, db.decks, db.logs]
   const result = await db.transaction('rw', tables, async (): Promise<RatingResult> => {
@@ -128,7 +139,12 @@ export async function rate(session: Session, rating: Rating, remember?: (undo: U
     const decks = await db.decks.bulkGet([...new Set(cards.flatMap(c => typeof c?.deckId === 'string' ? [c.deckId] : []))])
     const byDeck = new Map(decks.flatMap(d => d ? [[d.id, d] as const] : []))
     const byCard = new Map(cards.flatMap(c => c ? [[c.id, c] as const] : []))
-    const card = cards[0]
+    // Swiping only moves the local cursor. Commit its position with the rating,
+    // after checking the original queue against any concurrent edits.
+    const index = latest.queue.indexOf(shownId)
+    if (index < 0) return { accepted: false, reason: 'invalid' }
+    const ordered = index ? latest.queue.slice(index).concat(latest.queue.slice(0, index)) : latest.queue
+    const card = cards[index]
     const deck = card && byDeck.get(card.deckId)
     if (!card || !deck || sessionState(latest, byDeck, byCard, day, at) !== 'active') {
       return { accepted: false, reason: 'unavailable' }
@@ -148,13 +164,13 @@ export async function rate(session: Session, rating: Rating, remember?: (undo: U
     }
     const updatedDeck = { ...deck, lastStudied: at, revision: crypto.randomUUID() }
     await db.decks.put(updatedDeck)
-    const queue = review ? latest.queue.slice(1) : advance(latest.queue, rating)
+    const queue = review ? ordered.slice(1) : advance(ordered, rating)
     const revision = crypto.randomUUID()
-    await db.sessions.put({ ...latest, queue, revision, updated: at,
+    await db.sessions.put({ ...replaceQueue(latest, queue), revision, updated: at,
       done: latest.done + Number(review || !again), retries: latest.retries + Number(again) })
     const logId = await db.logs.add({ id: crypto.randomUUID(), sessionId: latest.id, deckId: deck.id,
       cardId: card.id, mode: latest.mode, rating, at, nextDue: scheduled?.fsrs.due })
-    changes.push({ before: latest, revision })
+    changes.push({ before: replaceQueue(latest, ordered), revision })
 
     // Keep one undo in the open player. Verify every affected version before restoring anything.
     undo = { revision, run: () => db.transaction('rw', tables, async () => {

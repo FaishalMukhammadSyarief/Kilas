@@ -22,7 +22,7 @@
 .row:first-child .icon { background: var(--color-highlight); color: var(--color-petrol); }
 .panel .row h2 { font: 600 1.0625rem/1.4 var(--font-body); letter-spacing: -.02em; }
 .row p { margin-top: var(--space-unit); color: var(--color-muted); font: var(--type-small); }
-.panel select, .row button { min-height: 40px; min-width: 140px; }
+.row button:not([role]) { min-height: 40px; min-width: 140px; }
 .row .transfer button, .row .sound button { min-width: 0; }
 .sound, .volume { display: flex; align-items: center; gap: var(--space-3); }
 .volume { max-width: 248px; margin-top: var(--space-2); color: var(--color-muted); font: var(--type-meta); }

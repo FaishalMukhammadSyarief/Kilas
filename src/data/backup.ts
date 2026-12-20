@@ -147,7 +147,7 @@ export function parseBackup(text: string): Backup {
   const active = new Set<string>()
   for (const session of sessions) {
     keys(session, ['id', 'revision', 'deckId', 'mode', 'queue', 'done', 'retries', 'updated',
-      ...(legacy ? [] : ['selection', 'position', 'seen', 'reversed'])])
+      ...(legacy ? [] : ['selection', 'position', 'seen', 'reversed', 'cardNumbers'])])
     if (session.seen) session.seen.forEach(identifier)
     const state = sessionState(session, byDeck, byCard)
     check(state !== 'unavailable')

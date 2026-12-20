@@ -26,20 +26,20 @@ export function LayoutSwitch({ value, onChange, compact }: SwitchProps) {
   )
 }
 
-type Artwork = { icon: LucideIcon; color: string }
+type Artwork = { icon: LucideIcon; color: string; deckId?: string }
 
-export function DeckIcon({ icon: Icon, color }: Artwork) {
+export function DeckIcon({ icon: Icon, color, deckId }: Artwork) {
   return (
-    <span className={styles.tile} aria-hidden>
+    <span className={styles.tile} aria-hidden data-deck-icon={deckId}>
       <span style={{ background: color }}><Icon size={22} strokeWidth={1.8} /></span>
     </span>
   )
 }
 
-export function DeckCard({ icon, color, children, className = '', ...props }: Artwork & ComponentProps<'button'>) {
+export function DeckCard({ icon, color, deckId, children, className = '', ...props }: Artwork & ComponentProps<'button'>) {
   return (
     <button type="button" className={`${styles.deck} ${className}`} aria-haspopup="dialog" {...props}>
-      <DeckIcon icon={icon} color={color} />
+      <DeckIcon icon={icon} color={color} deckId={deckId} />
       {children}
     </button>
   )

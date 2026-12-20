@@ -22,12 +22,11 @@ export function EmptyLab() {
     <Card>
       <div className={styles.heading}>
         <h2>Empty states</h2>
-        <Dropdown aria-label="Empty state" value={scene} onChange={event => {
-          setScene(event.target.value as Scene)
+        <Dropdown aria-label="Empty state" value={scene} onChange={value => {
+          setScene(value as Scene)
           setFilled(false)
-        }}>
-          {Object.entries(scenes).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
-        </Dropdown>
+        }}
+          options={Object.entries(scenes).map(([value, [label]]) => ({ value, label }))} />
       </div>
       {filled ? (
         <div className={toast.result}>

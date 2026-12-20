@@ -1,3 +1,10 @@
+@media (min-width: 768px) {
+  .heading {
+    --title-limit: calc(var(--brand-height) / 1.12);
+    min-height: var(--brand-height);
+    margin-bottom: calc(var(--sidebar-gap) - var(--space-6));
+  }
+}
 .date, .kicker, .queue p, .goal, .week > div, .recent > div {
   display: flex;
   align-items: center;
@@ -14,6 +21,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  --color-focus: var(--color-highlight);
   background: var(--color-petrol);
   color: var(--color-ivory);
   border-radius: var(--radius-card);

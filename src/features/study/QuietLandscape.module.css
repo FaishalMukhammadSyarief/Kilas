@@ -1,0 +1,102 @@
+:root[data-launch] .scene { view-transition-name: study-scene; }
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 48% 74% at 0% 100%, var(--haze), transparent),
+    radial-gradient(ellipse 48% 74% at 100% 100%, var(--haze), transparent),
+    var(--color-background);
+}
+.print {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: min(31vw, 60dvh, 580px);
+  opacity: .78;
+  translate: 0 4%;
+}
+.print:last-child { left: auto; right: 0; scale: -1 1; }
+
+/* A single swell follows the last card. The original scene is also the final frame. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-complete=true] .scene {
+    .print {
+      transform-origin: left bottom;
+      animation: breathe 3s ease-in-out .2s;
+    }
+    .print:last-child { transform-origin: center bottom; }
+    .sun {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sunrise 2.8s ease-in-out .25s;
+    }
+    .cloud { animation: drift 2.6s ease-in-out .35s; }
+    .flag {
+      transform-box: fill-box;
+      transform-origin: right center;
+      animation: flutter 2.45s ease-in-out .55s;
+    }
+    .boat {
+      transform-origin: 146px 231px;
+      animation: rock 2.8s ease-in-out .2s;
+    }
+    .birds { animation: soar 2.75s ease-in-out .4s; }
+    .ripples { animation: drift 2.35s ease-in-out .55s reverse; }
+    .wave { animation: swell 2.45s ease-in-out .3s; }
+    .ridge { animation: rise 2.45s ease-in-out .3s; }
+    .snow { animation: alpenglow 1.95s ease-in-out .6s; }
+    .planet { animation: tilt 2.85s ease-in-out .2s; }
+    .satellite { animation: orbit 2.65s cubic-bezier(.4,0,.25,1) .35s; }
+    .print use { animation: glint 1.65s ease-in-out .55s; }
+    .print use:nth-of-type(2) { animation-delay: .85s; }
+    .print use:nth-of-type(3) { animation-delay: 1.15s; }
+  }
+  @keyframes breathe {
+    36% { opacity: 1; transform: scale(1.035); }
+  }
+  @keyframes sunrise {
+    42% { translate: 0 -24px; scale: 1.075; filter: drop-shadow(0 0 19px #e7be6180); }
+  }
+  @keyframes drift { 45% { translate: 18px 0; } }
+  @keyframes flutter {
+    20%, 60% { transform: skewY(9deg) scaleX(.92); }
+    40%, 78% { transform: skewY(-5deg); }
+  }
+  @keyframes rock {
+    29% { transform: translate(5px, -6px) rotate(4deg); }
+    60% { transform: translate(2px, 2px) rotate(-2.5deg); }
+    83% { transform: rotate(1deg); }
+  }
+  @keyframes soar { 48% { translate: 26px -20px; } }
+  @keyframes swell { 36% { translate: -15px -7px; } 72% { translate: -4px 3px; } }
+  @keyframes rise { 46% { translate: 0 -12px; } }
+  @keyframes alpenglow { 40% { fill: #ffdf98; } }
+  @keyframes tilt { 44% { transform: translateY(-12px) rotate(-10deg); } }
+  /* Trace the tilted ring once, relative to the satellite's resting position. */
+  @keyframes orbit {
+    from, to {
+      offset-path: path("M0 0a125 19 0 0 1 -202 22.4A125 19 0 0 1 0 0");
+      offset-rotate: 0deg;
+    }
+    to { offset-distance: 100%; }
+  }
+  @keyframes glint {
+    20% { opacity: .48; }
+    50% { opacity: 1; fill: var(--color-mustard); filter: drop-shadow(0 0 5px #e7be61); }
+  }
+}
+@media (max-width: 1140px) {
+  .print { width: min(23vw, 48dvh); }
+}
+@media (max-width: 880px) {
+  .print { width: min(23vw, 16dvh); }
+}
+@media (max-width: 680px) {
+  .print { width: min(34vw, 15dvh); }
+}
+@media (max-width: 680px) and (max-height: 710px) {
+  [data-mode]:not([data-mode=free]) > .scene .print { width: 11dvh; }
+}

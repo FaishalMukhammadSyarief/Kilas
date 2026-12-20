@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ArrowUpRight, Check, ChevronDown, type LucideIcon } from 'lucide-react'
+import { Menu } from './ActionMenu'
 import { Tooltip } from './Overlays'
 import styles from './Controls.module.css'
 
@@ -72,18 +73,36 @@ export function Textarea({ label, error, hint, ...props }: TextareaProps) {
   )
 }
 
-type DropdownProps = ComponentProps<'select'> & {
+type DropdownProps = {
+  id?: string
   'aria-label': string
   icon?: LucideIcon
-  compact?: boolean
+  disabled?: boolean
+  value: string | number
+  options: (string | { value: string | number; label: string; icon?: ReactNode })[]
+  onChange: (value: string) => void
 }
 
-export function Dropdown({ children, icon: Icon, compact, ...props }: DropdownProps) {
+export function Dropdown({ options, value, onChange, icon: Icon, 'aria-label': label, ...props }: DropdownProps) {
+  const items = options.map(option => {
+    const item = typeof option === 'string' ? { label: option, value: option } : option
+    const key = String(item.value)
+    const checked = key === String(value)
+    return {
+      ...item, value: key, checked,
+      run: () => {
+        if (!checked) onChange(key)
+      },
+    }
+  })
+  const selected = items.find(item => item.checked)?.label
   return (
-    <span className={styles.dropdown} data-compact={compact}>
-      <select {...props}>{children}</select>
-      {Icon && <Icon className={styles.leading} size={compact ? 18 : 15} aria-hidden />}
-      <ChevronDown className={styles.chevron} size={15} aria-hidden />
+    <span className={styles.dropdown}>
+      <Menu {...props} label={label} className={styles.picker} items={items}>
+        {Icon && <Icon className={styles.leading} size={15} aria-hidden />}
+        {selected}
+        <ChevronDown className={styles.chevron} size={15} aria-hidden />
+      </Menu>
     </span>
   )
 }

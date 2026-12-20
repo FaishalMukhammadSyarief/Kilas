@@ -32,9 +32,12 @@
   border-radius: var(--radius-control);
   font: var(--type-label);
   font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .menu button:is(:hover, :focus-visible) { background: var(--color-selected); }
 .menu button:focus-visible { outline-offset: -2px; outline-width: 2px; }
+.menu button[aria-checked=true] > svg:last-child { margin-left: auto; }
 .menu button[data-danger] { color: var(--color-error); margin-top: 8px; position: relative; }
 .menu button[data-danger]::before {
   content: '';

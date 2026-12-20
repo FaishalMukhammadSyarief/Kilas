@@ -44,6 +44,8 @@ export function eligible(s: Session, card: Flashcard | undefined, decks: Decks, 
 }
 
 export function validProgress(s: Session) {
+  if (s.cardNumbers !== undefined && (!Array.isArray(s.cardNumbers) || s.cardNumbers.length !== s.queue?.length ||
+    s.cardNumbers.some(n => !Number.isSafeInteger(n) || n < 1) || new Set(s.cardNumbers).size !== s.cardNumbers.length)) return false
   return typeof s.id === 'string' && !!s.id && typeof s.revision === 'string' && !!s.revision &&
     Array.isArray(s.queue) && Number.isSafeInteger(s.done) && s.done >= 0 &&
     Number.isSafeInteger(s.retries) && s.retries >= 0 &&
