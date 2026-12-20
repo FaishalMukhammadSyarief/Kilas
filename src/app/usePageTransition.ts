@@ -85,7 +85,7 @@ export function usePageTransition() {
 
     const capture = (phase: 'out' | 'in') => {
       if (launch) {
-        root.dataset.launch = ''
+        root.dataset.launch = launch === 'imprint' ? 'imprint' : 'horizon'
         return
       }
       root.dataset.navigation = motion.kind

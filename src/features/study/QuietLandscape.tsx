@@ -112,14 +112,16 @@ export function QuietLandscape({ mode }: { mode: Mode }) {
     <div className={styles.scene} aria-hidden>
       <LandscapePatterns/>
       {[false, true].map(right => (
-        <svg key={String(right)} className={styles.print} viewBox="0 0 400 440">
-          {mode === 'review' ? <>
-            {right ? <Stars/> : <Orbit/>}
-            <Hills right={right}/>
-          </> : mode === 'free' ? <Coast right={right}/> : <Summit right={right}/>}
-          <path d="M0 316C135 350 168 451 400 440H0Z" fill="#254945"/>
-          <path d="M0 316C135 350 168 451 400 440H0Z" fill="url(#lines)" opacity=".72"/>
-        </svg>
+        <div key={String(right)} className={styles.plane} data-plane={right ? 'near' : 'far'}>
+          <svg className={styles.print} viewBox="0 0 400 440">
+            {mode === 'review' ? <>
+              {right ? <Stars/> : <Orbit/>}
+              <Hills right={right}/>
+            </> : mode === 'free' ? <Coast right={right}/> : <Summit right={right}/>}
+            <path d="M0 316C135 350 168 451 400 440H0Z" fill="#254945"/>
+            <path d="M0 316C135 350 168 451 400 440H0Z" fill="url(#lines)" opacity=".72"/>
+          </svg>
+        </div>
       ))}
     </div>
   )

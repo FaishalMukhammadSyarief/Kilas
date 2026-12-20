@@ -89,6 +89,7 @@ html:has(.player) { scrollbar-gutter: auto; }
 }
 .finish { max-width: 540px; }
 :root[data-launch] .desk { view-transition-name: study-desk; }
+:root[data-launch] .title > span:first-child { view-transition-name: study-emblem; }
 .title { gap: 12px; font-size: clamp(1.125rem, 4.2cqi, 1.625rem); letter-spacing: -.04em; }
 .title > span:first-child { zoom: .8; }
 .title > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-block: 4px; }
@@ -215,43 +216,177 @@ html:has(.player) { scrollbar-gutter: auto; }
 @media (max-height: 600px) {
   .print { max-height: 14%; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root::view-transition-group(study-scene) {
-    animation-duration: 840ms;
-    animation-timing-function: cubic-bezier(.22,.65,.24,1);
-  }
-  :root::view-transition-group(study-stack) {
-    z-index: 2;
-    animation-duration: 740ms;
-    animation-delay: 110ms;
-    animation-timing-function: cubic-bezier(.2,.76,.22,1);
-  }
-  :root::view-transition-group(study-prompt) { z-index: 3; animation-duration: 115ms; }
-  :root::view-transition-group(study-left), :root::view-transition-group(study-right) {
-    z-index: 1;
-    animation-duration: 300ms;
-  }
-  :root::view-transition-old(study-left) { animation: gatherLeft 300ms ease-in both; }
-  :root::view-transition-old(study-right) { animation: gatherRight 300ms ease-in both; }
-  @keyframes gatherLeft { to { translate: 22% 0; rotate: 7deg; opacity: 0; } }
-  @keyframes gatherRight { to { translate: -22% 0; rotate: -7deg; opacity: 0; } }
-  :root::view-transition-group(study-bar), :root::view-transition-group(study-desk) {
-    z-index: 1;
-    animation-delay: 410ms;
-    animation-duration: 380ms;
-  }
-  :root::view-transition-old(study-scene), :root::view-transition-new(study-scene) {
-    height: 100%;
-    object-fit: cover;
-    animation-duration: 520ms;
-  }
-  :root::view-transition-image-pair(study-scene) {
-    overflow: clip;
-    animation: expandFrame 840ms ease-out;
-  }
-  @keyframes expandFrame { from { border-radius: 16px; } }
-  :root::view-transition-old(study-stack), :root::view-transition-new(study-stack) {
-    height: 100%;
-    animation-duration: 290ms;
+/* Start Session. The sky, two scenery planes and papers share the same
+   coordinate system from the preview through to the live player. */
+:root[data-launch] {
+  --unfold: cubic-bezier(.22,.65,.24,1);
+  --journey: 950ms;
+  --question-delay: 525ms;
+}
+:root[data-launch=imprint] {
+  --journey: 1100ms;
+  --question-delay: 710ms;
+}
+:root[data-launch]::view-transition-group(study-scene),
+:root[data-launch]::view-transition-group(study-far),
+:root[data-launch]::view-transition-group(study-near) {
+  animation-duration: var(--journey);
+  animation-timing-function: var(--unfold);
+}
+:root[data-launch]::view-transition-group(study-far) { z-index: 1; }
+:root[data-launch]::view-transition-group(study-near) { z-index: 2; }
+:root[data-launch]::view-transition-image-pair(study-scene),
+:root[data-launch]::view-transition-image-pair(study-far),
+:root[data-launch]::view-transition-image-pair(study-near) {
+  overflow: clip;
+  animation: expandFrame var(--journey) ease-out both;
+}
+@keyframes expandFrame { from { border-radius: 16px; } }
+:root[data-launch]::view-transition-old(study-scene),
+:root[data-launch]::view-transition-new(study-scene) {
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 600ms;
+}
+:root[data-launch]::view-transition-old(study-far) {
+  height: 100%;
+  animation: recede 620ms ease-in-out both;
+}
+:root[data-launch]::view-transition-old(study-near) {
+  height: 100%;
+  animation: sweep 540ms ease-in-out both;
+}
+@keyframes recede { to { scale: 1.12; translate: 0 6%; opacity: 0; } }
+@keyframes sweep { to { scale: 1.42; translate: 0 13%; opacity: 0; } }
+@media (max-width: 880px) {
+  /* The narrow preview has separate illustrations at the top and bottom. */
+  :root[data-launch]::view-transition-old(study-far) { object-fit: contain; object-position: top; }
+  :root[data-launch]::view-transition-old(study-near) { object-fit: contain; object-position: bottom; }
+}
+:root[data-launch]::view-transition-new(study-far),
+:root[data-launch]::view-transition-new(study-near) {
+  height: 100%;
+  animation: settleLandscape 630ms var(--unfold) 320ms both;
+}
+@keyframes settleLandscape { from { opacity: 0; translate: 0 10%; } }
+
+/* The preview text can differ from the queued question. Leave the paper
+   visible between them while the wings tuck behind the center sheet. */
+:root[data-launch]::view-transition-group(study-left),
+:root[data-launch]::view-transition-group(study-right) { z-index: 3; }
+:root[data-launch]::view-transition-old(study-left) { animation: gatherLeft 330ms ease-in both; }
+:root[data-launch]::view-transition-old(study-right) { animation: gatherRight 330ms ease-in both; }
+@keyframes gatherLeft { to { translate: 24% 0; rotate: 7deg; opacity: 0; } }
+@keyframes gatherRight { to { translate: -24% 0; rotate: -7deg; opacity: 0; } }
+:root[data-launch]::view-transition-group(study-stack) {
+  z-index: 4;
+  animation-duration: 820ms;
+  animation-delay: 130ms;
+  animation-timing-function: cubic-bezier(.2,.76,.22,1);
+}
+:root[data-launch]::view-transition-old(study-stack),
+:root[data-launch]::view-transition-new(study-stack) {
+  height: 100%;
+  animation-duration: 300ms;
+  animation-delay: 180ms;
+}
+:root[data-launch]::view-transition-group(study-prompt) { z-index: 5; animation-duration: 135ms; }
+:root[data-launch]::view-transition-group(study-bar),
+:root[data-launch]::view-transition-group(study-desk) {
+  z-index: 3;
+  animation-delay: var(--question-delay);
+  animation-duration: 390ms;
+}
+:root[data-launch]::view-transition-group(study-emblem) {
+  z-index: 7;
+  animation-duration: 690ms;
+  animation-delay: 105ms;
+  animation-timing-function: cubic-bezier(.36,.04,.18,1);
+}
+:root[data-launch]::view-transition-image-pair(study-emblem) {
+  animation: carryEmblem 690ms ease-in-out 105ms both;
+}
+@keyframes carryEmblem { 42% { translate: 0 -16px; rotate: -6deg; } }
+:root[data-launch]::view-transition-old(study-emblem),
+:root[data-launch]::view-transition-new(study-emblem) {
+  height: 100%;
+  animation-duration: 260ms;
+  animation-delay: 305ms;
+}
+
+/* Imprint opens the landscape in opposite directions. Only the front
+   question gets the travelling print, never the two sheets behind it. */
+:root[data-launch=imprint]::view-transition-old(study-far) {
+  transform-origin: left bottom;
+  mask: linear-gradient(to right, black 67%, transparent) left / 150% 100% no-repeat;
+  animation: turnLeft 690ms cubic-bezier(.38,0,.22,1) both;
+}
+:root[data-launch=imprint]::view-transition-old(study-near) {
+  transform-origin: right bottom;
+  mask: linear-gradient(to left, black 67%, transparent) right / 150% 100% no-repeat;
+  animation: turnRight 730ms cubic-bezier(.38,0,.22,1) both;
+}
+@keyframes turnLeft {
+  30%, to { mask-position: right; }
+  to { transform: translateX(-40%) perspective(1600px) rotateY(40deg); opacity: 0; }
+}
+@keyframes turnRight {
+  30%, to { mask-position: left; }
+  to { transform: translateX(40%) perspective(1600px) rotateY(-40deg); opacity: 0; }
+}
+:root[data-launch=imprint]::view-transition-group(study-stack) {
+  animation-delay: 110ms;
+  animation-duration: 810ms;
+  animation-timing-function: cubic-bezier(.38,.02,.16,1);
+}
+:root[data-launch=imprint]::view-transition-image-pair(study-stack) {
+  animation: pressPaper 920ms ease-in-out both;
+}
+@keyframes pressPaper {
+  16% { scale: .96; }
+  57% { scale: 1.015; translate: 0 -5px; }
+}
+:root[data-launch=imprint]::view-transition-group(study-ink) {
+  z-index: 6;
+  animation-delay: 180ms;
+  animation-duration: 650ms;
+  animation-timing-function: cubic-bezier(.4,.04,.2,1);
+}
+:root[data-launch=imprint]::view-transition-image-pair(study-ink) {
+  animation: floatPrint 650ms ease-in-out 180ms both;
+}
+@keyframes floatPrint { 42% { translate: 0 -22%; rotate: 5deg; } }
+:root[data-launch=imprint]::view-transition-new(study-ink) {
+  height: 100%;
+  animation: liftPrint 220ms ease-out 145ms both, bindPrint 210ms ease-out 720ms both;
+}
+@keyframes liftPrint { from { opacity: 0; } }
+@keyframes bindPrint {
+  from { clip-path: inset(-25% round 0); }
+  to { clip-path: inset(0 round 18px 0 0); }
+}
+.player[data-mode=review] { --ink: var(--color-mustard); }
+.player[data-mode=free] { --ink: var(--color-success); }
+:root[data-launch=imprint] .round:not([inert]) [data-side=Question]:not([inert]) > .sky {
+  view-transition-name: study-ink;
+  animation: dryInk 950ms ease-out both;
+
+  > path:not([fill]) { animation: trace 540ms ease-in-out 350ms both; }
+  > [fill=currentColor] { animation: riseInk 500ms var(--unfold) 200ms both; }
+  > path[stroke-width] { animation-delay: 430ms; }
+  &:is([data-mode=review] *) > [fill=currentColor] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation-name: gatherStars;
+    &:nth-child(even) { animation-delay: 265ms; --drift: -18px; }
   }
 }
+@keyframes dryInk {
+  0%, 55% { color: var(--ink, var(--color-accent)); opacity: .88; }
+}
+@keyframes trace {
+  from { stroke-dasharray: 360; stroke-dashoffset: 360; }
+  to { stroke-dasharray: 360; stroke-dashoffset: 0; }
+}
+@keyframes riseInk { from { translate: 0 18px; } }
+@keyframes gatherStars { from { translate: var(--drift, 16px) 14px; scale: 1.5; } }

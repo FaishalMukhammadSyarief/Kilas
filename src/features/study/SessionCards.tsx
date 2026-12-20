@@ -29,6 +29,8 @@ export function SessionCards({ current, previous, onSettled }: SceneProps) {
   return (
     <section className={styles.stage} data-study-panel data-mode={current.mode} aria-label="Card previews">
       <LandscapePatterns />
+      {/* The print starts in the scenery and lands on the first queued card. */}
+      <div className={styles.inkOrigin} aria-hidden />
       {modes.map(({ id }) => (
         <div className={styles.landscape} key={id} data-active={id === current.mode} aria-hidden>
           <Landscape mode={id} />

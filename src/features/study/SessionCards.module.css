@@ -15,7 +15,18 @@
 .stage[data-mode=free] { background: light-dark(#b7dcd5, #81aaa7); }
 .stage[data-mode=practice] { background: light-dark(#f4c79b, #d19c7c); }
 .stage > svg { position: absolute; }
-.landscape, .landscape > svg, .arrival, .departure, .carousel {
+.inkOrigin { display: none; }
+:root[data-launch=imprint] .inkOrigin {
+  display: block;
+  position: absolute;
+  width: min(30%, 280px);
+  aspect-ratio: 192 / 88;
+  left: 4%;
+  top: 7%;
+  view-transition-name: study-ink;
+}
+:root[data-launch=imprint] .stage[data-mode=free] .inkOrigin { top: 56%; }
+.landscape, .landscape [data-plane], .landscape svg, .arrival, .departure, .carousel {
   width: 100%;
   height: 100%;
   position: absolute;
@@ -23,7 +34,9 @@
 }
 .landscape { z-index: -1; pointer-events: none; opacity: 0; }
 .landscape[data-active=true] { opacity: 1; }
-.landscape > svg:not(:first-child) { display: none; }
+.landscape [data-narrow] { display: none; }
+:root[data-launch] .landscape[data-active=true] [data-plane=far] { view-transition-name: study-far; }
+:root[data-launch] .landscape[data-active=true] [data-plane=near] { view-transition-name: study-near; }
 .carousel { display: grid; place-items: center; }
 .departure { opacity: 0; }
 .fan, .empty {
@@ -230,10 +243,12 @@
   .fan { --wing: clamp(40px, 12cqw, 44px); --tilt: 6deg; --drop: 9px; top: -3px; }
   .sheet { --image-height: calc(100cqh - 236px); padding: 26px 12px; }
 
-  .landscape > svg:first-child { display: none; }
-  .landscape > svg:not(:first-child) { display: block; width: 100%; height: auto; }
-  .landscape > svg:nth-child(2) { height: 100px; overflow: visible; }
-  .landscape > svg:nth-child(3) { top: auto; height: 110px; }
+  .landscape [data-wide] { display: none; }
+  :root[data-launch=imprint] .inkOrigin { width: 46%; top: 2%; }
+  :root[data-launch=imprint] .stage[data-mode=free] .inkOrigin { top: 74%; }
+  .landscape [data-narrow] { display: block; }
+  .landscape svg[data-depth=sky] { height: 100px; overflow: visible; }
+  .landscape svg[data-depth=near] { top: auto; height: 110px; }
 }
 @container (width < 680px) {
   .fan { --spread: min(46%, 25cqw - 6px); --scale: .74; }

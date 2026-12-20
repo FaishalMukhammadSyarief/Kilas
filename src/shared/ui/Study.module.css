@@ -261,6 +261,10 @@
   margin-bottom: clamp(24px, 4.5cqi, 32px);
 }
 :root[data-launch] .sheet[data-session]:not([inert] *) .pile { view-transition-name: study-stack; }
+:root[data-launch] .sheet[data-session] .face[data-side=Question] :is(.top, .body) {
+  animation: firstQuestion 300ms ease-out var(--question-delay) both;
+}
+@keyframes firstQuestion { from { opacity: 0; translate: 0 6px; } }
 .sheet[data-session] .face {
   border-radius: 18px;
   overflow: clip;
