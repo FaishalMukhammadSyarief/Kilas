@@ -21,3 +21,51 @@
 @container (max-width: 335px) {
   .tools > span:has(svg) [aria-haspopup=menu] { padding-left: var(--space-2); padding-right: 24px; font-size: .75rem; }
 }
+.dialogActions { justify-content: end; }
+.folderForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
+.folderForm [aria-haspopup=menu] { min-height: 42px; background: var(--color-surface); }
+.folderForm > [aria-haspopup=menu] { width: 100%; }
+.folderForm label { font: var(--type-label); }
+.folderColor { display: flex; align-items: center; gap: var(--space-2); }
+.folderColor label { margin-right: auto; }
+
+.identity { min-width: 0; }
+.identity h1 svg { width: .78em; height: .78em; margin-right: .24em; vertical-align: -.02em; }
+.commands, .create { display: flex; align-items: center; gap: var(--space-2); }
+.commands { flex: none; }
+.create { justify-content: center; flex-wrap: wrap; }
+.identity + .commands:empty { display: none; }
+.identity h1:focus { outline: none; }
+.identity h1:focus-visible { outline: 2px solid var(--color-focus); }
+.identity p { overflow-wrap: anywhere; }
+.results { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); }
+.bookmarkSwitch { width: min(100%, 410px); }
+.bookmarkSwitch label[data-kind] { min-height: 44px; font-size: .9375rem; }
+.marks { padding: 0; margin: 0; display: grid; gap: var(--space-3); list-style: none; }
+.marks li {
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+  --image-height: 92px;
+}
+.marks li > div { grid-column: 1 / -1; }
+.marks li > a { justify-self: start; min-width: 0; gap: var(--space-3); }
+.marks li > a > span:first-child { flex: none; width: 32px; height: 32px; }
+.marks li > a > span:first-child > span { width: 100%; height: 100%; }
+.marks li > a > svg { flex: none; }
+.marks li > div { margin-top: var(--space-2); }
+.marks li { box-shadow: var(--shadow-card); }
+.marks li:has(a:focus-visible) { border-color: var(--color-control-border); }
+@media (hover: hover) {
+  .marks li:has(a:hover) { border-color: var(--color-control-border); box-shadow: var(--shadow-lift); }
+}
+@container (max-width: 420px) {
+  .identity + .commands { margin-left: auto; }
+  .marks li { padding-inline: var(--space-3); }
+  .bookmarkSwitch label[data-kind] { padding-inline: 4px; font-size: .8125rem; }
+}

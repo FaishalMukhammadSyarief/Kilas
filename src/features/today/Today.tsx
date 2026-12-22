@@ -1,5 +1,8 @@
+import { useState } from 'react'
+import { ResumeButton, StudyPanel } from '../study/StudyPanel'
+import { sessionProgress } from '../study/progress'
 import { Link, useNavigate } from 'react-router'
-import { ArrowRight, CalendarDays, Clock3, Layers, Play } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronDown } from 'lucide-react'
 import { Button } from '../../shared/ui/Controls'
 import { DeckIcon } from '../../shared/ui/Deck'
 import { EmptyState } from '../../shared/ui/EmptyState'
@@ -17,6 +20,7 @@ import styles from './Today.module.css'
 
 function LearningProgress({ week, today }: { week: number[]; today: Date }) {
   const { preferences: { goal: dailyGoal } } = useCollection()
+  const [expanded, setExpanded] = useState(false)
   const done = week[week.length - 1]
   const goal = Math.min(done, dailyGoal)
   const displayed = useProgressValue(goal, 0, 840)
@@ -28,51 +32,36 @@ function LearningProgress({ week, today }: { week: number[]; today: Date }) {
         <Progress variant="circular" label="Daily goal" max={dailyGoal} value={goal} displayed={displayed} />
         <div>
           <strong>{done} <span>/ {dailyGoal}</span></strong>
-          <p>Cards reviewed</p>
+          <p>Scheduled reviews</p>
         </div>
       </div>
-      <div className={styles.week}>
-        <div>Last 7 days <strong>{countLabel(week.reduce((a, b) => a + b, 0), 'card')}</strong></div>
-        <ol>
-          {week.map((count, index) => {
-            const date = new Date(today)
-            date.setDate(date.getDate() - week.length + index + 1)
-            const label = date.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' + countLabel(count, 'card')
-            return (
-              <li key={index} aria-label={label} title={label}>
-                <div><span style={{ height: 100 * count / peak + '%', '--day': index } as React.CSSProperties} /></div>
-                {date.toLocaleDateString('en-US', { weekday: 'short' })}
-              </li>
-            )
-          })}
-        </ol>
+      <Button variant="ghost" className={styles.toggle} aria-expanded={expanded} aria-controls="activity" onClick={() => setExpanded(!expanded)}>
+        Last 7 days <ChevronDown size={16} />
+      </Button>
+      <div className={styles.week} id="activity" data-expanded={expanded}>
+        <div className={styles.chart}>
+          <div><span>Last 7 days</span> <strong>{countLabel(week.reduce((a, b) => a + b, 0), 'review')}</strong></div>
+          <ol>
+            {week.map((count, index) => {
+              const date = new Date(today)
+              date.setDate(date.getDate() - week.length + index + 1)
+              const label = date.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' + countLabel(count, 'review')
+              return (
+                <li key={index} aria-label={label} title={label}>
+                  <div><span style={{ height: 100 * count / peak + '%', '--day': index } as React.CSSProperties} /></div>
+                  {date.toLocaleDateString('en-US', { weekday: 'short' })}
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       </div>
     </Card>
   )
 }
 
-function Queue({ decks, session }: { decks: Deck[]; session?: Session }) {
-  const navigate = useNavigate()
-  const due = decks.reduce((sum, deck) => sum + deck.due, 0)
-  return (
-    <section className={styles.queue} data-study-panel>
-      <ReviewArt />
-      <div className={styles.kicker}><Layers size={17} />Daily review</div>
-      <h2><span>{due}</span> {due === 1 ? 'card' : 'cards'} due</h2>
-      <p>{countLabel(decks.length, 'deck')} <span>·</span> <Clock3 size={15} /> About {Math.ceil(due / 2)} min</p>
-      <Button arrow onClick={() => navigate('/study')}>Study now</Button>
-      {session && <div className={styles.dailyProgress}>
-        <Progress label="Daily session" value={session.done} max={session.done + session.queue.length} variant="thin" />
-        {session.done} of {session.done + session.queue.length} completed
-      </div>}
-    </section>
-  )
-}
-
 function Resume({ session, deck }: { session: Session; deck?: Deck }) {
-  const navigate = useNavigate()
-  const { done, queue } = session
-  const total = done + queue.length
+  const { done, total, remaining } = sessionProgress(session)
   return (
     <Card className={styles.resume}>
       <DeckIcon {...artwork[deck?.art ?? 'Book']} />
@@ -81,31 +70,29 @@ function Resume({ session, deck }: { session: Session; deck?: Deck }) {
         <strong>{deck?.name ?? 'All decks'}</strong>
       </div>
       <div className={styles.session}>
-        {done} of {total} cards
+        {countLabel(remaining, 'card')} left
         <Progress label="Session progress" value={done} max={total} variant="thin" />
       </div>
-      <Button variant="secondary" onClick={() => navigate('/study/' + session.id)}><Play size={15} />Resume</Button>
+      <ResumeButton session={session} compact />
     </Card>
   )
 }
 
 export function Today() {
   const navigate = useNavigate()
-  const { decks, week, create, sessions, today: date, now, cards } = useCollection()
+  const { decks, week, create, sessions, today: date, nextReview: upcoming } = useCollection()
   const active = decks.filter(deck => !deck.archived).sort(byRecent)
-  const recent = active.slice(0, 3)
+  const studied = active.filter(deck => deck.lastStudied !== null)
+  const recent = (studied.length ? studied : active).slice(0, 3)
   const queue = active.filter(deck => deck.due > 0)
-  const paused = sessions.find(session => session.queue.length)
   const continuing = sessions.find(s => s.mode === 'review' && !s.deckId && s.queue.length)
-  const activeIds = new Set(active.map(d => d.id))
-  const upcoming = cards.reduce((first, c) =>
-    c.fsrs && activeIds.has(c.deckId) && c.fsrs.due > now ? Math.min(first, c.fsrs.due) : first, Infinity)
+  const paused = sessions.find(session => session.queue.length && session.id !== continuing?.id)
   const today = new Date(date + 'T12:00:00')
 
   return (
     <div className={page.page}>
       <header className={`${page.heading} ${styles.heading}`}>
-        <h1>Today<span>.</span></h1>
+        <h1 tabIndex={-1}>Today<span>.</span></h1>
         <div className={styles.date}><CalendarDays size={16} />
           {today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </div>
@@ -119,9 +106,9 @@ export function Today() {
       ) : (
         <div className={styles.overview} data-page-group>
           <div className={styles.study} data-page-group>
-            {queue.length ? <Queue decks={queue} session={continuing} /> : (
+            {queue.length ? <StudyPanel daily={queue} session={continuing}><ReviewArt /></StudyPanel> : (
               <EmptyState scene="reviews" title="All caught up!" description={Number.isFinite(upcoming) ? 'Next review ' + new Date(upcoming).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No reviews due right now.'}>
-                {active.some(d => d.cards) ? <Button arrow onClick={() => navigate('/study')}>Study now</Button>
+                {active.some(d => d.cards) ? <Button arrow onClick={() => navigate('/study')}>Explore study modes</Button>
                   : <Link className={page.link} to="/library">Open library <ArrowRight size={16} /></Link>}
               </EmptyState>
             )}
@@ -133,7 +120,7 @@ export function Today() {
       {recent.length > 0 && (
         <section className={styles.recent}>
           <div>
-            <h2>{active[0]?.lastStudied ? 'Recent decks' : 'Your decks'}</h2>
+            <h2>{studied.length ? 'Recent decks' : 'Your decks'}</h2>
             <Link className={page.link} to="/library">View all <ArrowRight size={17} /></Link>
           </div>
           <DeckGallery decks={recent} />

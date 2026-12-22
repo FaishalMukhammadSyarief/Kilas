@@ -1,6 +1,7 @@
 import { startTransition, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 import { navigationMotion } from './navigation'
+import { revealSections } from '../shared/ui/revealSections'
 import './navigation.css'
 
 function visibleElement(selector: string) {
@@ -10,27 +11,32 @@ function visibleElement(selector: string) {
 }
 
 // The heading is immediately readable. Only visible cards need a place in the sequence.
-function revealSections(cardsOnly: boolean) {
+function revealPage(cardsOnly: boolean) {
   const selector = cardsOnly
     ? '#main ul[data-page-group] > li'
     : '#main > * > :not(header, [data-page-group]), #main [data-page-group] > :not([data-page-group])'
-  const sections = Array.from(document.querySelectorAll(selector)).filter(section => {
-    if (!section.matches('li')) return true
-    const rect = section.getBoundingClientRect()
-    return rect.bottom > 0 && rect.top < innerHeight
+  return revealSections(document.querySelectorAll(selector))
+}
+
+// A live query can commit its placeholder before the panel that participates
+// in the transition. Never hold a browser snapshot open for a slow query.
+function whenPageReady(commit: () => void) {
+  const pending = document.querySelector('#main [data-page-pending]')
+  if (!pending?.parentElement) return commit()
+  const observer = new MutationObserver(() => {
+    if (!pending.isConnected) finish()
   })
-  const stagger = Math.min(70, 280 / Math.max(1, sections.length - 1))
-  return sections.map((section, index) => {
-    const frames = section.matches('ul, :has(ul)')
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]
-    return section.animate(frames, {
-      duration: 400,
-      delay: index * stagger,
-      easing: 'cubic-bezier(.22,.7,.25,1)',
-      fill: 'backwards',
-    })
-  })
+  const timeout = window.setTimeout(finish, 250)
+  function cleanup() {
+    window.clearTimeout(timeout)
+    observer.disconnect()
+  }
+  function finish() {
+    cleanup()
+    commit()
+  }
+  observer.observe(pending.parentElement, { childList: true })
+  return cleanup
 }
 
 // Hold the old outlet until the browser has photographed it. This covers links,
@@ -39,7 +45,7 @@ export function usePageTransition() {
   const target = useLocation()
   const action = useNavigationType()
   const [page, setPage] = useState(target)
-  const positions = useRef(new Map<string, number>())
+  const positions = useRef(new Map<string, { top: number; focus?: string }>())
   const committed = useRef<() => void>(undefined)
 
   useLayoutEffect(() => {
@@ -52,18 +58,18 @@ export function usePageTransition() {
     if (page === target) return
     const motion = navigationMotion(page, target, action === 'PUSH' && target.state?.sidebar)
     const root = document.documentElement
-    const launch = page.pathname === '/study' && target.pathname.startsWith('/study/') && target.state?.startSession
+    const launch = action !== 'POP' && target.pathname.startsWith('/study/') && target.state?.startSession
     const reduced = getComputedStyle(root).getPropertyValue('--motion-factor').trim() === '0'
     if (motion) {
       const recent = positions.current
       if (recent.size >= 60) recent.delete(recent.keys().next().value!)
-      recent.set(page.key, window.scrollY)
+      recent.set(page.key, { top: window.scrollY, focus: target.state?.returnId })
     }
 
     let cancelled = false
     let entrances: Animation[] = []
     function reveal() {
-      if (!cancelled) entrances = revealSections(motion?.kind === 'deck')
+      if (!cancelled) entrances = revealPage(motion?.kind === 'deck')
     }
     function cancel() {
       cancelled = true
@@ -85,7 +91,19 @@ export function usePageTransition() {
 
     const capture = (phase: 'out' | 'in') => {
       if (launch) {
-        root.dataset.launch = launch === 'imprint' ? 'imprint' : 'horizon'
+        root.dataset.launch = launch === 'horizon' ? 'horizon' : 'imprint'
+        if (phase === 'out' && page.pathname !== '/study') {
+          // Today can show two paused sessions. Expand only the selected one.
+          const id = CSS.escape(target.pathname.slice('/study/'.length))
+          const button = visibleElement(`[data-resume-id="${id}"]`)
+          const panel = button?.closest('section')
+          if (panel) {
+            root.dataset.resume = ''
+            panel.dataset.resumeSource = ''
+            const emblem = visibleElement('#main > * > header [data-deck-icon]')
+            if (emblem) emblem.dataset.resumeEmblem = ''
+          }
+        }
         return
       }
       root.dataset.navigation = motion.kind
@@ -109,6 +127,8 @@ export function usePageTransition() {
       delete root.dataset.back
       delete root.dataset.panel
       delete root.dataset.resume
+      document.querySelector('[data-resume-emblem]')?.removeAttribute('data-resume-emblem')
+      document.querySelector('[data-resume-source]')?.removeAttribute('data-resume-source')
       document.querySelector('[data-shared-period]')?.removeAttribute('data-shared-period')
       document.querySelector('[data-shared-tile]')?.removeAttribute('data-shared-tile')
     }
@@ -137,10 +157,25 @@ export function usePageTransition() {
   })
   useLayoutEffect(() => changePage(), [target])
 
-  useLayoutEffect(() => {
-    window.scrollTo(0, positions.current.get(page.key) ?? 0)
+  useLayoutEffect(() => whenPageReady(() => {
+    const saved = positions.current.get(page.key)
+    window.scrollTo(0, saved?.top ?? 0)
+    if (saved?.focus) {
+      const item = document.getElementById(saved.focus)
+      const destination = item ?? document.querySelector<HTMLElement>('#main h1')
+      destination?.focus({ preventScroll: true })
+      if (!item) window.scrollTo(0, 0)
+      else item.scrollIntoView({ block: 'nearest' })
+    } else if (!saved && page.pathname.startsWith('/deck/')) {
+      const card = new URLSearchParams(page.search).get('card')
+      const row = card && document.getElementById('card-' + card)
+      if (row) {
+        row.focus({ preventScroll: true })
+        row.scrollIntoView({ block: 'center' })
+      }
+    }
     committed.current?.()
     committed.current = undefined
-  }, [page.key])
+  }), [page.key, page.pathname, page.search])
   return page
 }

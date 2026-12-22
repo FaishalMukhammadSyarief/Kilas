@@ -1,6 +1,7 @@
+import { sessionProgress } from './progress'
 import { playSound, prepareSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
-import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowLeftRight, Check, Shuffle, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import { bookmarkCard } from '../../data/records'
 import type { Flashcard, Session } from '../../data/model'
@@ -18,6 +19,7 @@ import { modeName, modeIcons } from './modes'
 import { QuietLandscape } from './QuietLandscape'
 import { CardPrint, QuestionPrint } from './CardPrint'
 import { SessionSummary } from './SessionSummary'
+import { useCardStack } from './useCardStack'
 import styles from './StudyPlayer.module.css'
 
 function useNavigation(session: Session | undefined, setReview: (next: Session) => void) {
@@ -76,40 +78,28 @@ type Hand = {
   controls: ReturnType<typeof useNavigation>
 }
 
-// Keep the actual outgoing face mounted, including its flip angle and scroll position.
-// Only the active sheet can receive input. A fast second move retires the older one.
 function CardStack({ hand }: { hand?: Hand }) {
-  const [{ top, last, turn, cycle, pull }, setStack] = useState<{
-    top?: Hand; last?: Hand; turn: number; cycle?: Browse; pull?: number
-  }>({ top: hand, turn: 0 })
-  if (hand?.session.revision !== top?.session.revision || hand?.card.id !== top?.card.id) {
-    // Reverse changes the starting side of this same sheet. Keep its flip angle and focus.
-    if (hand && top && hand.card.id === top.card.id && hand.session.reversed !== top.session.reversed) {
-      setStack({ top: hand, turn })
-    } else {
-      const browsing = hand && (hand.session.mode === 'free' || top?.session.revision === hand.session.revision)
-      setStack({
-        top: hand, last: matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : top, turn: turn + 1,
-        cycle: browsing ? hand.controls.action : 'next', pull: browsing ? hand.controls.pull : 0,
-      })
+  const { stack, last } = useCardStack(hand, hand && hand.session.revision + ':' + hand.card.id, previous => {
+    if (hand && previous?.card.id === hand.card.id && hand.session.reversed !== previous.session.reversed) return 'reverse'
+    const browsing = hand && (hand.session.mode === 'free' || previous?.session.revision === hand.session.revision)
+    const { action, pull } = hand?.controls ?? {}
+    if (browsing && (action === 'previous' || action === 'next' || action === 'shuffle')) {
+      return { action, pull: pull ?? 0 }
     }
-  }
+    return { action: 'next', pull: 0 }
+  }, (value, leaving) => <Round {...value} leaving={leaving}/>)
   const deck = hand?.deck ?? last?.deck
   if (!deck) return null
   return (
     <div className={styles.desk} data-finishing={!hand}>
       <h2 className={styles.title}><DeckIcon {...artwork[deck.art]} deckId={deck.id}/><span title={deck.name}>{deck.name}</span></h2>
-      <div className={styles.stack} data-cycle={last && cycle}
-        style={{ '--pull': last ? pull : 0 } as CSSProperties}>
-        {last && <Round key={turn - 1} {...last} leave={() => setStack({ top, turn })} />}
-        {hand && <Round key={turn} {...hand} />}
-      </div>
+      {stack}
       {(hand ?? last)?.controls.tools}
     </div>
   )
 }
 
-function Round({ session, deck, card, number, remember, controls, leave }: Hand & { leave?: () => void }) {
+function Round({ session, deck, card, number, remember, controls, leaving }: Hand & { leaving: boolean }) {
   const { preferences, save, notify, cards, cardNumbers } = useCollection()
   const [answer, setAnswer] = useState(false)
   const [selected, setSelected] = useState('')
@@ -145,7 +135,7 @@ function Round({ session, deck, card, number, remember, controls, leave }: Hand 
   }
 
   useEffect(() => {
-    if (free || !answer || selected || leave) return
+    if (free || !answer || selected || leaving) return
     function shortcut(event: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return
       if (event.repeat || event.metaKey || event.altKey || event.ctrlKey) return
@@ -158,19 +148,18 @@ function Round({ session, deck, card, number, remember, controls, leave }: Hand 
   })
 
   return (
-    <section className={styles.round} data-saving={!!selected} aria-label="Flashcard" inert={!!leave} aria-hidden={!!leave}
-      onAnimationEnd={event => { if (event.target === event.currentTarget) leave?.() }}>
+    <div className={styles.card} data-saving={!!selected}>
       <FlashcardSurface direction={preferences.direction} deck={deck.name} icon={artwork[deck.art].icon}
-        onSwipe={controls.swipe} adjacent={adjacent} leaving={!!leave} number={formatCardNumber(number)}
+        onSwipe={controls.swipe} adjacent={adjacent} leaving={leaving} number={formatCardNumber(number)}
         depth={Math.min(3, session.queue.length)} art={{ question: <QuestionPrint mode={session.mode}/>, answer: <CardPrint mode={session.mode}/> }}
         front={card.front} back={card.back} cardId={card.id} markdown={card.markdown} reversed={session.reversed} bookmarked={card.bookmarked} onFlip={setAnswer}
         onBookmark={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
       {!free && <div className={styles.response}>
-        {answer && (!leave || selected) && <RatingControls mode={practice ? 'mastery' : 'recall'} value={selected} session
+        {answer && (!leaving || selected) && <RatingControls mode={practice ? 'mastery' : 'recall'} value={selected} session
             onRate={label => grade(practice ? label === 'Remembered' ? 'Good' : 'Again' : label as Rating)} />
         }
       </div>}
-    </section>
+    </div>
   )
 }
 
@@ -188,12 +177,16 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   const canUndo = undo && undo.revision === session?.revision
   const free = session?.mode === 'free' && session.queue.length > 0
   const controls = useNavigation(session?.queue.length ? session : undefined, setReview)
-  const done = free ? session.seen?.length ?? 0 : session?.done ?? 0
-  const total = (session?.queue.length ?? 0) + (free ? 0 : done)
+  const { done, total } = sessionProgress(session)
   const displayed = useProgressValue(done)
   const card = cards.find(c => c.id === session?.queue[controls.index])
   const deck = decks.find(d => d.id === card?.deckId)
-  const returnTo = session?.deckId ? '/deck/' + session.deckId : '/today'
+  const { state } = useLocation()
+  const fromDeck = state?.fromDeck === true
+  function exitStudy() {
+    if (fromDeck || state?.fromProgress) navigate(-1)
+    else navigate(session?.deckId ? '/deck/' + session.deckId : '/today', { replace: true })
+  }
   async function revert() {
     if (!canUndo) return
     const sound = prepareSound()
@@ -210,7 +203,7 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || document.querySelector('dialog[open], [role=menu]:popover-open')) return
-      if (e.key === 'Escape') navigate(returnTo, { replace: true })
+      if (e.key === 'Escape') exitStudy()
       if (canUndo && !e.repeat && e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey) {
         e.preventDefault()
         void revert()
@@ -250,7 +243,7 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
             <Undo2 size={17}/><span>Undo</span>
           </Button>}
           {controls.finish}
-          <Button variant="ghost" aria-label="Exit" onClick={() => navigate(returnTo, { replace: true })}>
+          <Button variant="ghost" aria-label="Exit" onClick={exitStudy}>
             <X size={18} aria-hidden /><span>Exit</span>
           </Button>
         </div>
@@ -258,7 +251,7 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
       <CardStack key={session.id} hand={card && deck ? {
         session, card, deck, number: cardNumbers.get(card.id)!, remember: setUndo, controls,
       } : undefined}/>
-      {completed && <SessionSummary session={session} returnTo={returnTo}/>}
+      {completed && <SessionSummary session={session} onExit={exitStudy} fromDeck={fromDeck}/>}
     </main>
   )
 }

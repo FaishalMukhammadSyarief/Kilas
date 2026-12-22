@@ -4,8 +4,8 @@ import { Dialog } from './Overlays'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Markdown from 'react-markdown'
 import remarkMath from 'remark-math'
-import { render } from 'katex'
-import 'katex/dist/katex.min.css'
+import type { Root, Element, ElementContent } from 'hast'
+import { renderFormula } from './formula'
 import { db } from '../../data/database'
 import { imageKey, safeImage, type Images } from '../../data/media'
 import styles from './CardContent.module.css'
@@ -21,15 +21,38 @@ function Formula({ text, display }: { text: string; display: boolean }) {
   const host = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const element = host.current!
-    try {
-      render(text, element, { displayMode: display, trust: false, maxSize: 20, maxExpand: 500, strict: 'ignore' })
-      element.removeAttribute('title')
-    } catch {
-      element.textContent = text
-      element.title = 'Check the LaTeX syntax'
-    }
+    renderFormula(element, text, display)
   }, [text, display])
   return <span ref={host} className={display ? styles.equation : styles.inline}/>
+}
+
+// Extract real image nodes after Markdown parsing. A code sample containing
+// image syntax must remain text, and old cards may put images after the prompt.
+function arrangeImages() {
+  return (root: Root) => {
+    const pictures: Element[] = []
+    function retain(node: ElementContent): boolean {
+      if (node.type === 'text') return !!node.value.trim()
+      if (node.type !== 'element') return true
+      if (node.tagName === 'img') {
+        pictures.push(node)
+        return false
+      }
+      const before = pictures.length
+      node.children = node.children.filter(child => child.type === 'text' || retain(child))
+      if (before === pictures.length) return true
+      for (const child of [node.children[0], node.children.at(-1)]) {
+        if (child?.type === 'text') child.value = child.value.trim()
+      }
+      return node.children.some(child => child.type !== 'text' || child.value)
+    }
+    const body = root.children.filter((node): node is ElementContent => node.type !== 'doctype' && retain(node))
+    if (!pictures.length) return
+    const column = (className: string, children: ElementContent[]): Element =>
+      ({ type: 'element', tagName: 'div', properties: { className: [className] }, children })
+    root.children = [column(styles.pictures, pictures)]
+    if (body.length) root.children.push(column(styles.words, body))
+  }
 }
 
 function StoredImage({ cardId, name, alt }: { cardId: string; name: string; alt: string }) {
@@ -54,7 +77,7 @@ export const CardContent = memo(function CardContent({ text, markdown, images, c
   if (!markdown) return <div className={styles.plain}>{text}</div>
   return (
     <div className={styles.content}>
-      <Markdown remarkPlugins={[remarkMath]} components={{
+      <Markdown remarkPlugins={[remarkMath]} rehypePlugins={[arrangeImages]} components={{
         a: ({ href, children }) => href && /^https?:\/\//i.test(href)
           ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <>{children}</>,
         img: ({ src, alt = '' }) => {

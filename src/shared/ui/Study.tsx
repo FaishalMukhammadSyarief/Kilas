@@ -14,6 +14,7 @@ type Prints = { question: ReactNode; answer: ReactNode }
 
 type Paper = {
   text: string
+  images?: Images
   number?: string
   markdown?: boolean
   cardId?: string
@@ -44,7 +45,6 @@ type SurfaceProps = {
 type FaceProps = Paper & {
   side: Side
   hidden: boolean
-  images?: Images
   art?: Prints
   onBookmark?: () => void
 }
@@ -79,6 +79,7 @@ function PaperFace({ text, side, hidden, number, bookmarked, onBookmark, markdow
 export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, front, back, cardId, markdown, reversed = false, bookmarked, onBookmark, onFlip, preview, images, onSwipe, adjacent, leaving, number, depth, art }: SurfaceProps) {
   const [{ flipped, axis }, setTurn] = useState({ flipped: false, axis: direction })
   const answer = flipped !== reversed
+  const session = !!onFlip || !!preview
   const [peek, setPeek] = useState<{ paper: Paper; way: 'previous' | 'next' }>()
   const control = useRef<HTMLButtonElement>(null)
   const pile = useRef<HTMLDivElement>(null)
@@ -173,9 +174,9 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
   }, [onFlip, leaving])
 
   return (
-    <article className={styles.sheet} data-player={!!onFlip || preview} data-session={!!onFlip || undefined} data-preview={preview}
+    <article className={styles.sheet} data-player={session} data-session={session || undefined} data-preview={preview}
       data-answer={answer} data-reversed={reversed || undefined} data-axis={axis} aria-label={deck}>
-      {!preview && !onFlip && <div className={styles.deck}><Icon size={16} aria-hidden />{deck}</div>}
+      {!session && <div className={styles.deck}><Icon size={16} aria-hidden />{deck}</div>}
       <div ref={pile} className={styles.pile} data-count={depth} data-peek={leaving ? undefined : peek?.way}
         onTransitionEnd={event => {
           // A cancelled pull returns either the front or rear sheet to its slot.
@@ -200,7 +201,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
             control.current?.focus({ preventScroll: true })
             flip()
           }}>
-          {onFlip && <button ref={control} className={styles.cardAction} type="button" autoFocus
+          {session && <button ref={control} className={styles.cardAction} type="button" autoFocus
             aria-label={answer ? 'Flip to question' : 'Flip to answer'}
             aria-keyshortcuts="Space Enter" onClick={flip}/>}
           <div className={styles.turn} aria-live="polite" aria-atomic="true">
@@ -212,7 +213,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
           </div>
         </div>
       </div>
-      {!onFlip && <Button autoFocus={preview} ref={control} className={styles.flip} onClick={flip}>
+      {!session && <Button ref={control} className={styles.flip} onClick={flip}>
         <RotateCw size={16} aria-hidden />
         <span aria-hidden={answer}>Show answer</span>
         <span aria-hidden={!answer}>Show question</span>

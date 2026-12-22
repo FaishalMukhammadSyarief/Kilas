@@ -13,7 +13,7 @@ export type Options = { size: 'all' | number; order?: string[]; filter: Selectio
 type SettingsProps = {
   options: Options
   scheduled: boolean
-  groups: (typeof choices[number] & { cards: Flashcard[] })[]
+  groups: (Omit<typeof choices[number], 'label'> & { label: string; cards: Flashcard[] })[]
   onApply: (options: Options) => void
   onClose: () => void
 }

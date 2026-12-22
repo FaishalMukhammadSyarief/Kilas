@@ -20,14 +20,16 @@ function Wordmark() {
 
 const sidebarKey = 'kilas.sidebarMode'
 
-function readSidebarMode(): Mode {
+const tabletQuery = '(min-width: 768px) and (max-width: 1023px)'
+
+function readSidebarMode(): Mode | undefined {
   try {
     const saved = localStorage.getItem(sidebarKey)
-    if (saved === 'dock') return saved
+    if (saved === 'dock' || saved === 'expanded') return saved
   } catch {
     // Storage may be disabled by the browser.
   }
-  return 'expanded'
+  return undefined
 }
 
 function PageContent() {
@@ -50,7 +52,9 @@ function PageContent() {
 }
 
 export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) {
-  const [mode, setMode] = useState<Mode>(readSidebarMode)
+  const [preferred, setMode] = useState(readSidebarMode)
+  const [tablet, setTablet] = useState(() => window.matchMedia(tabletQuery).matches)
+  const mode = preferred ?? (tablet ? 'dock' : 'expanded')
   const [drawer, setDrawer] = useState(false)
 
   function changeMode(next: Mode) {
@@ -66,11 +70,15 @@ export function Workspace({ folderPreview }: { folderPreview?: FolderPreview }) 
   const docked = mode === 'dock'
 
   useEffect(() => {
+    const tablet = window.matchMedia(tabletQuery)
+    const resize = () => setTablet(tablet.matches)
+    tablet.addEventListener('change', resize)
     const mobile = window.matchMedia('(max-width: 767px)')
     const closeDrawer = () => setDrawer(false)
     mobile.addEventListener('change', closeDrawer)
     window.addEventListener('popstate', closeDrawer)
     return () => {
+      tablet.removeEventListener('change', resize)
       mobile.removeEventListener('change', closeDrawer)
       window.removeEventListener('popstate', closeDrawer)
     }

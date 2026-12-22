@@ -72,34 +72,48 @@ export function Dialog({ title, children, onClose, drawer, wide, className = '',
 const recentTooltips = new WeakMap<Element, number>()
 
 export function Tooltip({ text, children }: { text: string; children: ReactNode }) {
-  const [position, setPosition] = useState<{ left: number; top: number }>()
+  const [visible, setVisible] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
 
   const [pending, setPending] = useState(false)
 
   const show = useCallback(() => {
     setPending(false)
-    if (!text || !ref.current) return
-    const box = ref.current!.getBoundingClientRect()
-    setPosition({
-      left: Math.min(window.innerWidth - 100, Math.max(100, box.left + box.width / 2)),
-      top: box.top > 48 ? box.top - 40 : box.bottom + 8,
-    })
+    if (text) setVisible(true)
   }, [text])
+
+  useLayoutEffect(() => {
+    const anchor = ref.current
+    const bubble = tip.current
+    if (!anchor || !bubble) return
+    // Measure in the top layer, outside scroll clips and local stacking contexts.
+    bubble.showPopover()
+    const box = anchor.getBoundingClientRect()
+    const { width, height } = bubble.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    const beside = anchor.closest('[data-tooltip-side="right"]') && box.right + 16 + width <= clientWidth - 8
+    const left = beside ? box.right + 16 : box.left + (box.width - width) / 2
+    const above = box.top - height - 8
+    const top = beside ? box.top + (box.height - height) / 2 : above >= 8 ? above : box.bottom + 8
+    bubble.style.left = Math.max(8, Math.min(left, clientWidth - width - 8)) + 'px'
+    bubble.style.top = Math.max(8, Math.min(top, clientHeight - height - 8)) + 'px'
+    return () => bubble.hidePopover()
+  }, [visible, text])
 
   function hide() {
     const group = ref.current?.parentElement
-    if (position && group) recentTooltips.set(group, performance.now())
+    if (visible && group) recentTooltips.set(group, performance.now())
     setPending(false)
-    setPosition(undefined)
+    setVisible(false)
   }
 
   useEffect(() => {
-    if (!pending && !position) return
+    if (!pending && !visible) return
     const timer = pending ? window.setTimeout(show, 400) : undefined
     const dismiss = () => {
       setPending(false)
-      setPosition(undefined)
+      setVisible(false)
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') dismiss()
@@ -113,7 +127,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       window.removeEventListener('scroll', dismiss, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [pending, position, show])
+  }, [pending, visible, show])
 
   return (
     <span
@@ -131,7 +145,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       onClick={hide}
     >
       {children}
-      {text && position && <span role="tooltip" style={position} className={styles.tip}>{text}</span>}
+      {text && visible && <span ref={tip} role="tooltip" popover="manual" className={styles.tip}>{text}</span>}
     </span>
   )
 }

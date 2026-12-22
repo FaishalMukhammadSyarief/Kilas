@@ -29,6 +29,7 @@
   translate: 0 4%;
 }
 .plane:last-child .print { left: auto; right: 0; scale: -1 1; }
+.scene .plane .print { max-width: var(--landscape-limit, 100%); }
 
 /* A single swell follows the last card. The original scene is also the final frame. */
 @media (prefers-reduced-motion: no-preference) {

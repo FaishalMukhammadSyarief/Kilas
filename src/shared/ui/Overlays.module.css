@@ -68,8 +68,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   position: fixed;
-  z-index: 5;
-  transform: translateX(-50%);
+  inset: auto;
+  margin: 0;
+  border: 0;
+  text-transform: none;
+  letter-spacing: normal;
   background: var(--color-primary);
   color: var(--color-on-primary);
   padding: 6px var(--space-3);

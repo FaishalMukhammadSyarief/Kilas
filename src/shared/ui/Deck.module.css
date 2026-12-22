@@ -1,3 +1,28 @@
+.selector {
+  --choices: 2;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(var(--choices), minmax(0, 1fr));
+  background: var(--color-sidebar);
+  padding: 4px;
+  border-radius: var(--radius-card);
+}
+.selector:has(label:nth-child(3)) { --choices: 3; }
+.selector::before {
+  position: absolute;
+  content: '';
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--choices));
+  background: var(--color-primary);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  transition: translate var(--motion-slide);
+  transition-duration: calc(340ms * var(--motion-factor));
+  z-index: -1;
+}
+.selector:has(label:nth-child(2) :checked)::before { translate: 100%; }
+.selector:has(label:nth-child(3) :checked)::before { translate: 200%; }
 @property --segment-position {
   syntax: '<number>';
   inherits: false;

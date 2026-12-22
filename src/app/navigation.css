@@ -37,9 +37,9 @@
 :root[data-phase=out] #main > * > header { view-transition-name: heading-out; }
 :root[data-phase=in] #main > * > header { view-transition-name: heading-in; }
 [data-shared-period] { display: inline-block; view-transition-name: title-period; }
-:root[data-navigation=study] aside { view-transition-name: navigation-rail; }
+:root:is([data-navigation=study], [data-launch]) aside { view-transition-name: navigation-rail; }
 @media (min-width: 768px) {
-  :root[data-navigation=study] :is([data-mode=expanded], main) [data-wordmark] {
+  :root:is([data-navigation=study], [data-launch]) :is([data-mode=expanded], main) [data-wordmark] {
     view-transition-name: wordmark;
   }
 }
@@ -134,11 +134,21 @@
 @keyframes fadeOut { to { opacity: 0; } }
 ::view-transition-old(navigation-rail) { animation: tuckRail 360ms ease-in both; }
 ::view-transition-new(navigation-rail) { animation: tuckRail 480ms cubic-bezier(.8, 0, .68, .8) 90ms reverse both; }
-::view-transition-group(wordmark) { z-index: 3; }
+/* Keep one crisp wordmark above the expanding landscape and shrinking rail. */
+:root:is([data-navigation], [data-launch])::view-transition-group(wordmark) {
+  z-index: 8;
+  animation-duration: 640ms;
+  animation-timing-function: cubic-bezier(.32,.12,.2,1);
+}
 ::view-transition-old(wordmark), ::view-transition-new(wordmark) {
   height: 100%;
   object-fit: contain;
+  mix-blend-mode: normal;
+  animation: none;
 }
+::view-transition-old(wordmark) { opacity: 0; }
+::view-transition-old(wordmark):only-child { opacity: 1; animation: fadeOut 210ms ease-in both; }
+::view-transition-new(wordmark):only-child { animation: fadeOut 300ms ease-out 180ms reverse both; }
 @keyframes tuckRail {
   to { opacity: 0; translate: -32px 0; }
 }

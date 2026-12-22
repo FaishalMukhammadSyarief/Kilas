@@ -163,7 +163,7 @@ test('deletion, unmarking and archive invalidate affected sessions without false
   await deleteCard(await first())
   assert.equal((await rate(practice, 'Good')).accepted, false)
   assert.equal((await db.sessions.get(daily.id)).queue.length, 19)
-  const { affected } = await toggleDeck(await db.decks.get('japanese'), 'archived')
+  const { affected } = await toggleDeck(await db.decks.get('japanese'), 'archived', 'confirm')
   assert.equal(affected, true)
   assert.equal((await db.sessions.get(daily.id)).queue.length, 12)
   assert.equal(await db.sessions.get(practice.id), undefined)
@@ -176,7 +176,7 @@ test('Undo cannot overwrite subsequent changes or remove a newly started session
   const { next } = await toggleDeck(await db.decks.get('world'), 'archived')
   const restored = await toggleDeck(next, 'archived')
   const run = await session('review', 'world')
-  await assert.rejects(toggleDeck(restored.next, 'archived', true))
+  await assert.rejects(toggleDeck(restored.next, 'archived', 'undo'))
   assert.deepEqual(await db.sessions.get(run.id), run)
   assert.equal((await db.decks.get('world')).archived, false)
 })
@@ -341,7 +341,7 @@ test('restoring identical data rejects pre-restore edits, new cards, Undo and ra
   await assert.rejects(deleteCard(card))
   await assert.rejects(addCards(deck.id, [{ front: 'New', back: 'Card' }], deck.revision))
   await assert.rejects(saveDeck(deck.id, { ...deck, name: 'Old name' }, deck))
-  await assert.rejects(toggleDeck(deck, 'bookmarked', true))
+  await assert.rejects(toggleDeck(deck, 'bookmarked', 'undo'))
   await assert.rejects(changePreferences(settings, { goal: 5 }))
   assert.deepEqual(await rate(run, 'Good'), { accepted: false, reason: 'stale' })
   assert.deepEqual((await fullBackup()).tables, fresh.tables)
@@ -480,6 +480,13 @@ test('a previewed draw keeps its order and cannot replace a session with invalid
   await assert.rejects(begin('review', 'japanese', { ...setup, selection: 'due' }))
   const updated = await begin('practice', 'japanese', { ...setup, order: [b, c], replace })
   assert.deepEqual((await db.sessions.get(updated)).queue, [b, c])
+})
+
+test('sessions default to Imprint and respect a saved Horizon choice', async () => {
+  const { preferences } = await readCollection(dayKey())
+  assert.equal(preferences.transition, 'imprint')
+  await changePreferences(preferences, { transition: 'horizon' })
+  assert.equal((await readCollection(dayKey())).preferences.transition, 'horizon')
 })
 
 test('session transition survives backup and accepts older preferences', async () => {
@@ -631,4 +638,19 @@ test('mastery Undo and a rejected log write never partially commit a grade', asy
     db.logs.hook('creating').unsubscribe(reject)
   }
   assert.deepEqual((await fullBackup()).tables, before.tables)
+})
+
+test('a focused Mastery session keeps only the selected cards and leaves the review schedule intact', async () => {
+  const cards = await db.cards.orderBy('created').toArray()
+  const order = [cards[3].id, cards[1].id]
+  const setup = { selection: 'all', size: order.length, order }
+  const id = await begin('practice', undefined, setup)
+  const practice = await db.sessions.get(id)
+  assert.deepEqual(practice.queue, order)
+  assert.equal((await rate(practice, 'Good')).accepted, true)
+  const schedule = ({ id, due, interval, fsrs }) => ({ id, due, interval, fsrs })
+  const after = await db.cards.orderBy('created').toArray()
+  assert.deepEqual(after.map(schedule), cards.map(schedule))
+  assert.deepEqual((await db.sessions.get(id)).queue, order.slice(1))
+  assert.equal(await db.history.count(), 0)
 })

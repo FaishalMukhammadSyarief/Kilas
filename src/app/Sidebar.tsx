@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router'
-import { Archive, Bookmark, ChevronsLeft, FlaskConical, House, Library, Settings } from 'lucide-react'
+import { Archive, Bookmark, ChevronsLeft, FlaskConical, House, Library, Settings, TrendingUp } from 'lucide-react'
 import { IconButton } from '../shared/ui/Controls'
 import { Tooltip } from '../shared/ui/Overlays'
 import { LibraryFolders, type FolderPreview } from './LibraryFolders'
@@ -15,6 +15,7 @@ type SidebarProps = {
 const workspaceLinks = [
   { to: '/today', label: 'Today', icon: House },
   { to: '/library', label: 'Library', icon: Library },
+  { to: '/progress', label: 'Progress', icon: TrendingUp },
   ...(import.meta.env.DEV ? [{ to: '/design-lab', label: 'Design Lab', icon: FlaskConical }] : []),
 ]
 
@@ -26,8 +27,8 @@ const collectionLinks = [
 function NavGroup({ items, docked, onNavigate }: Pick<SidebarProps, 'docked' | 'onNavigate'> & {
   items: typeof workspaceLinks
 }) {
-  const { pathname } = useLocation()
-  const location = pathname.startsWith('/deck/') ? '/library' : pathname.toLowerCase().replace(/\/$/, '')
+  const { pathname, state } = useLocation()
+  const location = pathname.startsWith('/deck/') ? state?.origin ?? '/library' : pathname.toLowerCase().replace(/\/$/, '')
   const index = items.findIndex(item => item.to === location)
 
   return (
@@ -57,26 +58,25 @@ function NavGroup({ items, docked, onNavigate }: Pick<SidebarProps, 'docked' | '
 
 export function Sidebar({ docked = false, onToggle, onNavigate, folderPreview }: SidebarProps) {
   return (
-    <nav className={styles.nav} aria-label="Workspace">
+    <nav className={styles.nav} aria-label="Workspace" data-tooltip-side={docked ? 'right' : undefined}>
       <div className={styles.upper}>
         <div className={styles.island}>
-          {onToggle && (
-            <div className={styles.navHeading}>
-              <IconButton
+          <div className={styles.navHeading}>
+              {onToggle && <IconButton
                 icon={ChevronsLeft}
                 aria-expanded={!docked}
                 label={docked ? 'Expand sidebar' : 'Dock sidebar'}
                 onClick={onToggle}
-              />
+              />}
               <span className={styles.label} aria-hidden={docked}>Workspace</span>
-            </div>
-          )}
+          </div>
           <NavGroup items={workspaceLinks} docked={docked} onNavigate={onNavigate} />
         </div>
         <div className={styles.collection}>
+          {!docked && <div className={styles.navHeading}>Collection</div>}
           <NavGroup items={collectionLinks} docked={docked} onNavigate={onNavigate} />
-          {folderPreview && <LibraryFolders {...folderPreview} docked={docked} onNavigate={onNavigate} />}
         </div>
+        {folderPreview && <LibraryFolders {...folderPreview} docked={docked} onNavigate={onNavigate} />}
       </div>
       <div className={styles.bottom}>
         <Tooltip text={docked ? 'Settings' : ''}>

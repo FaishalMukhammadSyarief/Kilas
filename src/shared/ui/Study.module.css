@@ -111,6 +111,7 @@
   user-select: none;
 }
 .face:last-child .top { color: var(--color-success); }
+.sheet[data-session] .top { min-height: 40px; }
 .top .mark { width: 40px; padding: 0; color: var(--color-text); }
 .mark svg { fill: transparent; transition: color var(--motion-fast), fill var(--motion-fast); }
 .mark[aria-pressed=true] svg { color: var(--color-accent); fill: currentColor; }
@@ -237,10 +238,6 @@
 .sheet[data-player=true] .face .body { max-width: min(100%, 25ch); font-size: clamp(1.125rem, 5.2cqi, 1.875rem); }
 .sheet[data-player=true] .face .body[data-long] { max-width: 100%; font-size: 1rem; }
 .sheet[data-player=true] .pile { margin-bottom: 24px; }
-.sheet[data-preview=true] { gap: 12px; }
-.sheet[data-preview=true] .turn { min-height: clamp(180px, 100dvh - 366px, 300px); }
-.sheet[data-preview=true] .face { padding-block: 42px 28px; }
-.sheet[data-preview=true] .face .body { max-height: clamp(110px, 100dvh - 440px, 228px); }
 /* The same card can be flipped by keyboard without covering its links,
    bookmark, image viewer, or scrollable content. */
 .cardAction {
@@ -251,7 +248,8 @@
 }
 .cardAction:focus-visible { outline: none; }
 .sheet[data-session] {
-  --card-height: clamp(220px, 44dvh, 408px);
+  --card-height: min(var(--session-height), var(--preview-limit, 100dvh));
+  --session-height: clamp(220px, 44dvh, 408px);
   --image-height: calc(var(--card-height) - 108px);
   width: 100%;
   gap: clamp(14px, 3dvh, 30px);
@@ -311,7 +309,7 @@
 @container (max-width: 440px) {
   .number { font-size: 1.2rem; }
 }
-.pile[data-count] {
+[data-writing-sheet], .pile[data-count] {
   --second: translateY(9px) rotate(2.4deg) scale(.97);
   --rear: translateY(15px) rotate(-3.2deg) scale(.95);
 }
@@ -351,6 +349,11 @@
   font-family: var(--font-display), 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif;
 }
 .sheet[data-session] .face .body[data-long] { font: 400 1.0625rem/1.6 var(--font-body); }
+.sheet[data-player=true] .face .body:has(img) {
+  max-width: 100%;
+  font: 450 clamp(1rem, 3.6cqi, 1.375rem)/1.48 var(--font-body);
+  letter-spacing: normal;
+}
 .ratings[data-session] {
   grid-auto-flow: column;
   grid-template-columns: none;
@@ -424,21 +427,37 @@
   }
 }
 @media (max-width: 720px) {
-  .sheet[data-session] { --card-height: clamp(196px, 40dvh, 394px); }
+  .sheet[data-session] { --session-height: clamp(196px, 40dvh, 394px); }
 }
 @media (max-height: 600px) {
-  .sheet[data-session] { --card-height: clamp(184px, 100dvh - 364px, 240px); }
+  .sheet[data-session] { --session-height: clamp(184px, 100dvh - 364px, 240px); }
   .sheet[data-session] .face { padding-block: 46px 24px; }
   .sheet[data-session] .face .body { max-height: calc(var(--card-height) - 74px); }
 }
-.space[data-swipe]:not(:has(pre, math)) { touch-action: pan-y pinch-zoom; }
+@container (height < 214px) {
+  .sheet[data-preview=true] {
+    --horizon-width: 74px;
+    --image-height: max(32px, var(--card-height) - 50px);
+  }
+  .sheet[data-preview=true] .face { padding-block: 36px 8px; }
+  .sheet[data-preview=true] .face .body { max-height: var(--image-height); }
+  .sheet[data-preview=true] .face[data-side=Question] {
+    padding-block: 0;
+    grid-template-rows: 36px minmax(0, 1fr) 8px;
+  }
+  .sheet[data-preview=true] .top { inset-block-start: 6px; min-height: 24px; }
+  .sheet[data-preview=true] .face .body[data-short] { font-size: 1.25rem; }
+}
+/* Touch gestures are resolved at the nearest scroller, including the text body. */
+.space[data-swipe],
+.space[data-swipe] .body:not(:has(pre, math)) { touch-action: pan-y pinch-zoom; }
 .pile:not([data-select]) .space[data-swipe] .body { user-select: none; cursor: pointer; }
 .space[data-swipe] :is(pre, code, math) { user-select: text; }
 
 /* A right pull moves the front sheet. A left pull draws the last sheet
    out from under the fan. Each preview replaces the paper in its own slot. */
 @media (prefers-reduced-motion: no-preference) {
-  .pile[data-count] {
+  [data-writing-sheet], .pile[data-count] {
     --drag: var(--pull, 0);
     --front-pull: translate(calc(65% * var(--drag)), calc(-4% * var(--drag))) rotate(calc(3deg * var(--drag)));
     --drop: 0px;
@@ -501,16 +520,20 @@
     78% { transform: translate(2%, 2%) rotate(2deg) scale(.95); }
     100% { transform: var(--rear); }
   }
+  [data-cycle=next] section[inert] > [data-writing-sheet],
   [data-cycle=next] section[inert] .space { animation: sendBack var(--cycle) both; }
+  [data-cycle=next] section:not([inert]) > [data-writing-sheet],
   [data-cycle=next] section:not([inert]) .pile:not([data-drag]) .space {
     animation: alignSheet var(--cycle) cubic-bezier(.22,.72,.25,1) both;
   }
+  [data-cycle=previous] section:not([inert]) > [data-writing-sheet],
   [data-cycle=previous] section:not([inert]) .pile:not([data-drag]) .space {
     animation: drawPrevious var(--cycle) both;
   }
   [data-cycle=previous] section:not([inert]) .space :is(.number, [data-side=Question] > svg) {
     animation: releaseNumber var(--cycle) steps(1) both;
   }
+  [data-cycle=previous] section[inert] > [data-writing-sheet],
   [data-cycle=previous] section[inert] .space {
     animation: settleBehind var(--cycle) ease-in-out both;
   }

@@ -28,6 +28,11 @@ export function byRecent(a: Deck, b: Deck) {
   return (b.lastStudied ?? 0) - (a.lastStudied ?? 0)
 }
 
-export function mastery(deck: Deck) {
-  return deck.cards ? Math.round(100 * deck.mastered / deck.cards) : 0
+export function intervalRatio(deck: Pick<Deck, 'cards' | 'mastered'>) {
+  return deck.cards ? deck.mastered / deck.cards : 0
+}
+
+export function mastery(deck: Pick<Deck, 'cards' | 'mastered'>) {
+  const ratio = intervalRatio(deck)
+  return ratio === 1 ? 100 : Math.min(99, Math.round(100 * ratio))
 }

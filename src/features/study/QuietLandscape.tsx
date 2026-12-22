@@ -1,4 +1,5 @@
 import type { Mode } from '../../data/model'
+import type { ReactNode } from 'react'
 import { LandscapePatterns } from './Landscape'
 import styles from './QuietLandscape.module.css'
 
@@ -107,17 +108,17 @@ function Summit({ right }: { right: boolean }) {
 }
 
 // Anchor each print to its own corner so the artwork never stretches across the reading area.
-export function QuietLandscape({ mode }: { mode: Mode }) {
+export function QuietLandscape(props: { mode: Mode } | { corner: (right: boolean) => ReactNode }) {
   return (
     <div className={styles.scene} aria-hidden>
       <LandscapePatterns/>
       {[false, true].map(right => (
         <div key={String(right)} className={styles.plane} data-plane={right ? 'near' : 'far'}>
           <svg className={styles.print} viewBox="0 0 400 440">
-            {mode === 'review' ? <>
+            {'corner' in props ? props.corner(right) : props.mode === 'review' ? <>
               {right ? <Stars/> : <Orbit/>}
               <Hills right={right}/>
-            </> : mode === 'free' ? <Coast right={right}/> : <Summit right={right}/>}
+            </> : props.mode === 'free' ? <Coast right={right}/> : <Summit right={right}/>}
             <path d="M0 316C135 350 168 451 400 440H0Z" fill="#254945"/>
             <path d="M0 316C135 350 168 451 400 440H0Z" fill="url(#lines)" opacity=".72"/>
           </svg>

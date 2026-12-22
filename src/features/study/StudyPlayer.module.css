@@ -50,7 +50,7 @@ html:has(.player) { scrollbar-gutter: auto; }
 }
 :root[data-launch] .bar { view-transition-name: study-bar; }
 .bar { display: grid; align-items: center; gap: 16px; grid-template-columns: 1fr minmax(200px, 420px) 1fr; }
-.brand { font: 700 2rem/1 var(--font-display); letter-spacing: -.045em; }
+.brand { justify-self: start; font: 700 2rem/1 var(--font-display); letter-spacing: -.045em; }
 .brand span { color: var(--color-accent); }
 .tracker { --color-accent: var(--color-success); }
 .tracker > div:first-child { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -97,8 +97,9 @@ html:has(.player) { scrollbar-gutter: auto; }
   .title { transition: opacity 180ms ease-out 80ms; }
   .desk:has([data-drag=previous]) .title { opacity: 0; transition: opacity 90ms ease-out; }
 }
-.round[data-saving=true] { pointer-events: none; }
+.card[data-saving=true] { pointer-events: none; }
 .stack {
+  width: 100%;
   position: relative;
   isolation: isolate;
   --cycle: calc((530ms - 130ms * var(--pull)) * var(--motion-factor));
@@ -226,6 +227,27 @@ html:has(.player) { scrollbar-gutter: auto; }
 :root[data-launch=imprint] {
   --question-delay: 1080ms;
   --engrave: 650ms;
+}
+/* Resume has a panel and a button in place of Setup's landscape and fan. */
+:root[data-launch=horizon] [data-resume-source][data-study-panel] { view-transition-name: study-scene; }
+:root[data-launch=horizon][data-resume]::view-transition-old(study-scene) { object-position: right bottom; }
+:root[data-launch=imprint] [data-resume-source][data-study-panel] { view-transition-name: study-plate; }
+:root[data-launch] [data-resume-emblem] { view-transition-name: study-emblem; }
+:root[data-launch] [data-resume-source] [data-resume-id] { view-transition-name: study-stack; }
+:root[data-launch]::view-transition-group(resume-copy) { z-index: 3; }
+:root[data-launch]::view-transition-old(resume-copy) { animation: blankPaper 160ms ease-in both; }
+:root[data-launch][data-resume]::view-transition-old(study-stack) { object-fit: contain; }
+:root[data-launch=horizon][data-resume]::view-transition-old(study-stack) {
+  animation: blankPaper 160ms ease-in 30ms both;
+}
+:root[data-launch=horizon][data-resume]::view-transition-image-pair(study-stack) {
+  height: 100%;
+  background: var(--color-surface);
+  animation: openPaper 530ms ease-out 130ms both;
+}
+@keyframes openPaper {
+  from { border-radius: var(--radius-control); }
+  to { border-radius: 18px; background: transparent; }
 }
 :root[data-launch]::view-transition-group(study-scene),
 :root[data-launch]::view-transition-group(study-far),

@@ -8,7 +8,7 @@ import type { Deck } from './decks'
 export type Collection = Awaited<ReturnType<typeof readCollection>> & {
   addFolder: (folder: Folder) => Promise<boolean>
   create: (folder?: string, bookmarked?: boolean) => void
-  inspect: (deck: Deck) => void
+  move: (deck: Deck) => void
   edit: (deck: Deck) => void
   bookmark: (deck: Deck) => void
   archive: (deck: Deck) => void

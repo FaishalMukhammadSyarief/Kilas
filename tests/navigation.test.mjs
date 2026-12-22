@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { URL } from 'node:url'
 import { navigationMotion } from '../src/app/navigation.ts'
 
-const sidebar = ['/today', '/library', '/library/bookmarks', '/library/archive',
+const sidebar = ['/today', '/library', '/progress', '/library/bookmarks', '/library/archive',
   '/library/folders/z', '/library/folders/a', '/settings']
 
 function motion(from, to, viaSidebar = false) {
@@ -36,7 +36,7 @@ test('opening and closing a deck track only its tile, including from Today', () 
 })
 
 test('study setup shares the review panel, a resumed player skips it', () => {
-  for (const path of ['/today', '/deck/world']) {
+  for (const path of ['/today', '/progress', '/deck/world']) {
     const setup = path === '/today' ? '/study' : '/study?deck=world'
     const enter = motion(path, setup)
     assert.equal(enter.kind, 'study')

@@ -125,12 +125,16 @@ export function LandscapePatterns() {
   )
 }
 
+export function WideLandscape({ mode }: { mode: Mode }) {
+  return <div data-wide>
+    {mode === 'review' ? <Night/> : mode === 'free' ? <Sea/> : <Peaks/>}
+  </div>
+}
+
 export function Landscape({ mode }: { mode: Mode }) {
   return (
     <>
-      <div data-wide>
-        {mode === 'review' ? <Night/> : mode === 'free' ? <Sea/> : <Peaks/>}
-      </div>
+      <WideLandscape mode={mode} />
       <div data-narrow data-plane="far">
         <svg data-depth="sky" viewBox="0 0 360 100" aria-hidden>
           {mode === 'review' ? <g fill={ivory}>

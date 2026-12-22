@@ -14,6 +14,26 @@ export function addFolder(folder: Folder) {
   })
 }
 
+export function changeFolder(original: Folder, next?: Folder) {
+  return db.transaction('rw', db.folders, db.decks, async () => {
+    const stored = await db.folders.get(original.id)
+    check(stored && stored.name === original.name && stored.color === original.color)
+    if (next) {
+      check(next.id === original.id)
+      validateFolder(next)
+      check(!await db.folders.filter(f => f.id !== original.id && nameKey(f.name) === nameKey(next.name)).first())
+      await db.folders.put({ id: original.id, name: next.name.trim(), color: next.color })
+      return
+    }
+    // Include archived decks. Only membership and revision change.
+    await db.decks.filter(d => d.folder === original.id).modify(deck => {
+      deck.folder = ''
+      deck.revision = crypto.randomUUID()
+    })
+    await db.folders.delete(original.id)
+  })
+}
+
 type Details = Pick<DeckRecord, 'name' | 'art' | 'folder'>
 export function saveDeck(id: string, details: Details, original?: DeckRecord, bookmarked = false) {
   return db.transaction('rw', db.decks, db.folders, async () => {
@@ -33,7 +53,9 @@ export function saveDeck(id: string, details: Details, original?: DeckRecord, bo
   })
 }
 
-export function toggleDeck(original: DeckRecord, field: 'archived' | 'bookmarked', undo = false) {
+export class ArchiveConfirmation extends Error {}
+
+export function toggleDeck(original: DeckRecord, field: 'archived' | 'bookmarked', action: 'check' | 'confirm' | 'undo' = 'check') {
   return db.transaction('rw', db.decks, db.cards, db.sessions, async () => {
     check(field === 'archived' || field === 'bookmarked')
     const record = current(await db.decks.get(original.id), original)
@@ -43,7 +65,9 @@ export function toggleDeck(original: DeckRecord, field: 'archived' | 'bookmarked
       const ids = await db.cards.where('deckId').equals(next.id).primaryKeys()
       affected = await updateQueues(new Set(ids), 'remove')
       // Undo must never remove work started after the original action.
-      check(!(affected && undo))
+      check(!(affected && action === 'undo'))
+      // Throw inside the transaction so a preview never commits queue edits.
+      if (affected && action === 'check') throw new ArchiveConfirmation()
     }
     await db.decks.put(next)
     return { next, affected }

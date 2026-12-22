@@ -1,12 +1,13 @@
-import { playSound, prepareSound } from '../../shared/sound/sound'
+import { estimate } from './progress'
+import { prepareSound } from '../../shared/sound/sound'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronDown, Clock3, Layers, Library, Play, RotateCcw, Shuffle, SlidersHorizontal, X } from 'lucide-react'
 import type { Flashcard, Session } from '../../data/model'
-import { scopeKey, selectCards } from '../../data/queues'
+import { scopeKey, selectCards, selectionOf } from '../../data/queues'
 import { begin } from '../../data/sessions'
 import { Menu } from '../../shared/ui/ActionMenu'
-import { DeckIcon } from '../../shared/ui/Deck'
+import { DeckIcon, Segments } from '../../shared/ui/Deck'
 import { Progress } from '../../shared/ui/Progress'
 import { Button, Choice } from '../../shared/ui/Controls'
 import { useCollection } from '../decks/collection'
@@ -38,22 +39,35 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
   const reviewed = week[week.length - 1]
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const { state } = useLocation()
+  const fromDeck = state?.fromDeck === true
+  const fromProgress = state?.fromProgress === true
+  const returnToOrigin = fromDeck || fromProgress
+  const revisit = fromProgress && Array.isArray(state.revisit) ? new Set<string>(state.revisit) : undefined
   const deckId = params.get('deck') ?? undefined
   const deck = decks.find(d => d.id === deckId && !d.archived)
-  const back = deck ? '/deck/' + deck.id : '/today'
-  const groups = choices.map(choice => ({
-    ...choice, cards: selectCards(cards, decks, deckId, choice.id, new Date(now)),
-  }))
-  const [mode, setMode] = useState<typeof modes[number]['id']>(groups.find(g => g.id === 'due')!.cards.length ? 'review' : 'free')
+  const back = fromProgress ? '/progress' : deck ? '/deck/' + deck.id : '/today'
+  const groups = choices.map(choice => {
+    const selected = selectCards(cards, decks, deckId, choice.id, new Date(now))
+    return choice.id === 'all' && revisit
+      ? { ...choice, label: 'Repeated misses', cards: selected.filter(card => revisit.has(card.id)) }
+      : { ...choice, cards: selected }
+  })
+  const paused = sessions.find(s => s.id === state?.sessionId && s.deckId === deckId && s.queue.length)
+  const practice = paused?.mode === 'practice' || paused?.mode === 'marked'
+  const [mode, setMode] = useState<typeof modes[number]['id']>(
+    practice || revisit ? 'practice' : groups.find(g => g.id === 'due')!.cards.length ? 'review' : 'free'
+  )
   const [previousPreview, setPreviousPreview] = useState<Preview>()
-  const [options, setOptions] = useState(defaults)
+  const [options, setOptions] = useState<Options>(() => practice ? { ...defaults, filter: selectionOf(paused) } : defaults)
   const [editing, setEditing] = useState(false)
-  const launch = preferences.transition ?? 'horizon'
+  const launch = preferences.transition
   const [busy, setBusy] = useState(false)
   const [starting, setStarting] = useState<string>()
   const scheduled = mode === 'review'
   const selection = scheduled ? 'due' : options.filter
   const { cards: candidates, label } = groups.find(g => g.id === selection)!
+  const targeted = selection === 'all' && !!revisit
   const total = candidates.length
   const order = scheduled ? undefined : options.order
   const limit = options.size === 'all' ? total : Math.min(options.size, total)
@@ -66,19 +80,20 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
   // Only launch once the live collection includes the first question.
   useEffect(() => {
     if (starting && sessions.some(s => s.id === starting)) {
-      navigate('/study/' + starting, { replace: true, state: { startSession: launch } })
+      navigate('/study/' + starting, { replace: true, state: { fromDeck, fromProgress, startSession: launch } })
     }
-  }, [starting, sessions, navigate, launch])
+  }, [starting, sessions, navigate, launch, fromDeck, fromProgress])
 
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || locked ||
         document.querySelector('dialog[open], [role=menu]:popover-open')) return
-      navigate(back, { replace: true })
+      if (returnToOrigin) navigate(-1)
+      else navigate(back, { replace: true })
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [back, navigate, locked])
+  }, [back, navigate, locked, returnToOrigin])
 
   async function start(replace?: Session) {
     if (!limit || locked) return
@@ -86,14 +101,14 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
     setBusy(true)
     try {
       const result = await begin(mode, deckId, {
-        size: limit, selection, order: order ? preview.map(card => card.id) : undefined, replace,
+        size: limit, selection, order: order || targeted ? preview.map(card => card.id) : undefined, replace,
       })
       if (result) {
         sound?.('page')
         if (typeof result === 'string') setStarting(result)
         else {
           onFreeReview(result)
-          navigate('/study/' + result.id, { replace: true, state: { startSession: launch, freeSetup: params.toString() } })
+          navigate('/study/' + result.id, { replace: true, state: { fromDeck, fromProgress, startSession: launch, freeSetup: params.toString() } })
         }
       } else {
         notify({ tone: 'archive', message: 'No matching cards are available now.' })
@@ -109,32 +124,35 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
   return (
     <main className={styles.setup}>
       <header inert={locked}>
-        <Link to={back} className={styles.brand} data-wordmark>kilas<span>.</span></Link>
-        <Button variant="ghost" onClick={() => navigate(back, { replace: true })}><X size={17}/>Close</Button>
+        <Link to={back} onClick={event => {
+          if (!returnToOrigin || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          navigate(-1)
+        }} className={styles.brand} data-wordmark>kilas<span>.</span></Link>
+        <Button variant="ghost" onClick={() => returnToOrigin ? navigate(-1) : navigate(back, { replace: true })}><X size={17}/>Close</Button>
       </header>
       <div className={styles.content}>
         <h1>
           <DeckIcon deckId={deck?.id} {...(deck ? artwork[deck.art] : { icon: Library, color: 'var(--color-mustard)' })} />
           <span title={deck?.name}>{deck?.name ?? 'All decks'}<span>.</span></span>
         </h1>
-        <div className={styles.modes} role="radiogroup" aria-label="Learning mode" aria-describedby="mode-description" inert={locked}>
+        <Segments prominent className={styles.modes} label="Learning mode" aria-describedby="mode-description" inert={locked}>
           {modes.map(({ id, title }) => (
             <Choice key={id} type="radio" name="mode" label={title.replace(' ', '\n')} icon={modeIcons[id]} checked={mode === id}
               onChange={() => {
-                playSound('detent')
                 setPreviousPreview(currentPreview)
                 setMode(id)
                 setOptions({ ...options, size: 'all' })
               }} />
           ))}
-        </div>
+        </Segments>
         <p id="mode-description" className={styles.description} aria-live="polite">{modes.find(m => m.id === mode)!.copy}</p>
         <SessionCards current={currentPreview} previous={previousPreview} onSettled={() => setPreviousPreview(undefined)} />
         <div className={styles.footer}>
           <div className={styles.summary} role="status">
             {limit > 0 && <>
-              <strong><Layers size={17} aria-hidden/>{countLabel(limit, 'card')}{selection !== 'all' && ' · ' + label}</strong>
-              <span><Clock3 size={16} aria-hidden/>About {Math.ceil(limit / 2)} min</span>
+              <strong><Layers size={17} aria-hidden/>{countLabel(limit, 'card')}{(targeted || selection !== 'all') && ' · ' + label}</strong>
+              <span><Clock3 size={16} aria-hidden/>{estimate(limit)}</span>
               {order && <span><Shuffle size={16} aria-hidden/>{limit < total ? 'Random ' + limit + ' of ' + total : 'Shuffled'}</span>}
             </>}
             {scheduled && total <= 1 && <div className={styles.goal}>
@@ -150,9 +168,9 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
           {existing ? (
             <Menu key={existing.revision} label="Study now" disabled={locked}
               className={`${controls.button} ${controls.primary}`} items={[
-                { label: 'Resume', icon: <Play size={17} aria-hidden/>, description: countLabel(existing.queue.length, 'card') + ' left',
-                  run: () => navigate('/study/' + existing.id, { replace: true }) },
-                { label: 'Restart', icon: <RotateCcw size={17} aria-hidden/>, description: scheduled ? 'Ratings kept' : 'New queue',
+                { label: targeted ? 'Resume previous session' : 'Resume', icon: <Play size={17} aria-hidden/>, description: countLabel(existing.queue.length, 'card') + ' left',
+                  run: () => navigate('/study/' + existing.id, { replace: true, state: { fromDeck, fromProgress, startSession: launch } }) },
+                { label: 'Restart', icon: <RotateCcw size={17} aria-hidden/>, description: scheduled ? 'Ratings kept' : targeted ? 'Practice selected cards' : 'New queue',
                   run: () => void start(existing) },
               ]}>
               Study now <ChevronDown size={17} aria-hidden/>

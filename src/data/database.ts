@@ -83,6 +83,7 @@ export async function readCollection(today: string, now = Date.now()) {
     const byCard = new Map(cards.map(c => [c.id, c]))
     const totals = new Map(decks.map(deck => [deck.id, { cards: 0, due: 0, mastered: 0 }]))
     // Count within each full deck in creation order, before filters or scheduling.
+    let nextReview = Infinity
     const cardNumbers = new Map<string, number>()
     for (const card of cards) {
       const total = totals.get(card.deckId)
@@ -90,11 +91,16 @@ export async function readCollection(today: string, now = Date.now()) {
       total.cards++
       cardNumbers.set(card.id, total.cards)
       if (dueNow(card, today, now)) total.due++
+      else if (!byDeck.get(card.deckId)?.archived) {
+        const due = card.fsrs?.due ?? new Date(card.due + 'T00:00:00').getTime()
+        if (due > now) nextReview = Math.min(nextReview, due)
+      }
       if (card.interval >= 7) total.mastered++
     }
     return {
       decks: decks.map(deck => ({ ...deck, ...totals.get(deck.id)! })),
-      cards, cardNumbers, folders, preferences, today, now,
+      cards, cardNumbers, folders, today, now, nextReview,
+      preferences: { ...preferences, transition: preferences.transition ?? 'imprint' },
       // Old backups may still contain Free Review runs. Never offer them for resume.
       sessions: sessions.filter(s => s.mode !== 'free' && sessionState(s, byDeck, byCard, today, now) !== 'unavailable'),
       week: days.map(day => history.find(h => h.day === day)?.count ?? 0),

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { db } from '../../data/database'
 import type { Session } from '../../data/model'
 import { Button } from '../../shared/ui/Controls'
@@ -86,8 +86,9 @@ function CompletionArt({ mode }: { mode: Session['mode'] }) {
 
 const breakdown = ['Easy', 'Good', 'Hard', 'Again'] as const
 
-export function SessionSummary({ session, returnTo }: { session: Session; returnTo: string }) {
+export function SessionSummary({ session, onExit, fromDeck }: { session: Session; onExit: () => void; fromDeck: boolean }) {
   const navigate = useNavigate()
+  const fromProgress = useLocation().state?.fromProgress === true
   const free = session.mode === 'free'
   const spaced = session.mode === 'review'
   const logs = useLiveQuery(() => spaced ? db.logs.where('sessionId').equals(session.id).toArray() : [], [session.id, spaced])
@@ -112,11 +113,11 @@ export function SessionSummary({ session, returnTo }: { session: Session; return
         </dl>}
       </div>
       <div className={styles.links}>
-        <Button variant="secondary" onClick={() => navigate('/study' + (session.deckId ? '?deck=' + session.deckId : ''), { replace: true })}>
+        <Button variant="secondary" onClick={() => navigate('/study' + (session.deckId ? '?deck=' + session.deckId : ''), { replace: true, state: { fromDeck, fromProgress } })}>
           Study again
         </Button>
-        <Button autoFocus arrow onClick={() => navigate(returnTo, { replace: true })}>
-          {session.deckId ? 'Back to deck' : 'Back to Today'}
+        <Button autoFocus arrow onClick={onExit}>
+          {fromProgress ? 'Back to Progress' : session.deckId ? 'Back to deck' : 'Back to Today'}
         </Button>
       </div>
     </section>
