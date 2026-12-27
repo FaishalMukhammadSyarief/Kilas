@@ -1,3 +1,4 @@
+import { playSound } from '../../shared/sound/sound'
 import { useLayoutEffect, useRef, useState, type Touch } from 'react'
 import type { Flashcard, Mode } from '../../data/model'
 import { CardContent } from '../../shared/ui/CardContent'
@@ -67,6 +68,7 @@ function PreviewFan({ cards, mode }: PreviewProps) {
 
   useLayoutEffect(() => {
     if (!direction || !fan.current) return
+    playSound('page')
     const incoming = fan.current.querySelector<HTMLElement>('[data-move="in"]')!
     // Keep the same DOM nodes and their contents until the papers have traded places.
     const animations = incoming.getAnimations().filter(animation => animation instanceof CSSAnimation)

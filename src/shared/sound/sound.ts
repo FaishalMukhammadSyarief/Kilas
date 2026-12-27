@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { studyClips } from './clips'
-import { cueGain } from './mix'
-import { synthesize, type Cue } from './tones'
+import { clips, clipUrl, cueGain, cues, type Cue } from './clips'
 
 const key = 'kilas.sound'
 const defaults = { enabled: true, volume: 40 }
@@ -17,25 +15,30 @@ function read() {
 
 let settings = read()
 let context: AudioContext | undefined
-let current: { output: GainNode; cue: Cue } | undefined
+let current: { output: GainNode; source: AudioBufferSourceNode; cue: Cue } | undefined
 let playId = 0
-let pendingPress: number | undefined
-const buffers = new Map<Cue, AudioBuffer>()
+const buffers = new Map<Cue, Promise<AudioBuffer | undefined>>()
 const listeners = new Set<() => void>()
 
 function fadeOut() {
   if (!current) return
-  const { output } = current
-  output.gain.setTargetAtTime(0, output.context.currentTime, .003)
+  const { output, source } = current
+  const now = output.context.currentTime
+  output.gain.cancelScheduledValues(now)
+  output.gain.setTargetAtTime(0, now, .003)
+  source.stop(now + .018)
   current = undefined
+}
+
+export function stopSound() {
+  playId++
+  fadeOut()
 }
 
 function apply(next: typeof settings) {
   settings = next
-  if (!next.enabled) {
-    playId++
-    fadeOut()
-  } else if (current) {
+  if (!next.enabled) stopSound()
+  else if (current) {
     const { output, cue } = current
     output.gain.setTargetAtTime(cueGain(cue, next.volume), output.context.currentTime, .01)
   }
@@ -46,7 +49,6 @@ function sync(event: StorageEvent) {
   if (event.key === key || event.key === null) apply(read())
 }
 
-// Keep mute in sync even on routes where the settings controls are unmounted.
 window.addEventListener('storage', sync)
 if (import.meta.hot) import.meta.hot.dispose(() => {
   window.removeEventListener('storage', sync)
@@ -65,12 +67,23 @@ export function useSoundSettings() {
 export function setSoundSettings(changes: Partial<typeof settings>) {
   apply({ ...settings, ...changes })
   try { localStorage.setItem(key, JSON.stringify(settings)) } catch { /* Keep changes in memory. */ }
-  if (changes.enabled) playSound('save')
 }
 
-// Unlock on the gesture, then let the caller confirm a successful write before playback.
-export function prepareSound() {
-  clearTimeout(pendingPress)
+function load(audio: AudioContext, cue: Cue) {
+  const cached = buffers.get(cue)
+  if (cached) return cached
+  const loading = fetch(clipUrl(cue)).then(async response => {
+    if (!response.ok) throw new Error('Missing sound')
+    return audio.decodeAudioData(await response.arrayBuffer())
+  }).catch(() => {
+    if (context === audio) buffers.delete(cue)
+    return undefined
+  })
+  buffers.set(cue, loading)
+  return loading
+}
+
+function unlock() {
   if (!settings.enabled || document.hidden || typeof AudioContext === 'undefined') return
   try {
     if (!context || context.state === 'closed') {
@@ -78,56 +91,55 @@ export function prepareSound() {
       buffers.clear()
     }
     if (context.state !== 'running') void context.resume().catch(() => {})
-    return play
-  } catch { /* Audio is optional on restricted devices. */ }
+    return context
+  } catch { /* A restricted device can still study. */ }
 }
 
-async function play(cue: Cue) {
-  const audio = context
-  if (!audio || !settings.enabled || document.hidden) return
+export function warmSounds() {
+  const audio = unlock()
+  if (audio) for (const cue of cues) void load(audio, cue)
+  return !!audio
+}
+
+async function play(audio: AudioContext, cue: Cue, preview = false) {
+  const at = performance.now()
   const id = ++playId
-  const key = cue === 'back' ? 'flip' : cue
   try {
-    let buffer = buffers.get(key)
-    if (!buffer) {
-      if (key === 'flip' || key === 'complete') {
-        const response = await fetch(studyClips[key])
-        if (!response.ok) return
-        buffer = await audio.decodeAudioData(await response.arrayBuffer())
-        // Ignore a slow first decode if the user muted or moved on.
-        if (audio !== context) return
-        buffers.set(key, buffer)
-        if (id !== playId || !settings.enabled || document.hidden) return
-      } else {
-        const [left, right] = synthesize(key, audio.sampleRate)
-        buffer = audio.createBuffer(2, left.length, audio.sampleRate)
-        buffer.copyToChannel(left, 0)
-        buffer.copyToChannel(right, 1)
-        buffers.set(key, buffer)
-      }
-    }
+    const buffer = await load(audio, cue)
+    if (!buffer || audio !== context || id !== playId || !settings.enabled || document.hidden || audio.state !== 'running') return
+    // Skip the elapsed portion on a cold decode. Never replay a missed gesture.
+    const elapsed = preview ? 0 : (performance.now() - at) / 1000
+    if (elapsed >= Math.min(.15, buffer.duration / 2)) return
     fadeOut()
     const source = audio.createBufferSource()
     source.buffer = buffer
-    if (key !== 'complete' && key !== 'flip') source.playbackRate.value = .976 + Math.random() * .048
+    if (clips[cue].group === 'Cards') source.playbackRate.value = .985 + Math.random() * .03
     const output = audio.createGain()
-    output.gain.value = cueGain(cue, settings.volume)
+    const start = audio.currentTime + .003
+    const gain = cueGain(cue, settings.volume)
+    output.gain.value = 0
+    output.gain.setValueAtTime(0, start)
+    output.gain.linearRampToValueAtTime(gain, start + .003)
     source.connect(output).connect(audio.destination)
-    current = { output, cue }
+    current = { output, source, cue }
     source.onended = () => {
       output.disconnect()
-      if (current?.output === output) current = undefined
+      if (current?.source === source) current = undefined
     }
-    source.start()
+    source.start(start, elapsed > .008 ? elapsed : 0)
   } catch { /* Never turn a successful interaction into a failed one. */ }
 }
 
-export function playSound(cue: Cue) {
-  prepareSound()?.(cue)
+export function playSound(cue: Cue, preview = false) {
+  const audio = unlock()
+  if (audio) void play(audio, cue, preview)
 }
 
-// A button with its own cue claims the interaction via prepareSound, including form submits.
-export function buttonPress() {
-  const sound = prepareSound()
-  if (sound) pendingPress = window.setTimeout(() => sound('press'), 0)
+// Ignore a late transition if the user has already moved on or muted the player.
+export function prepareLaunch() {
+  const audio = unlock()
+  const id = playId
+  return (cue: 'horizon' | 'imprint') => {
+    if (audio && id === playId) void play(audio, cue)
+  }
 }

@@ -1,5 +1,6 @@
 import { startTransition, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
+import { prepareLaunch, stopSound } from '../shared/sound/sound'
 import { navigationMotion } from './navigation'
 import { revealSections } from '../shared/ui/revealSections'
 import './navigation.css'
@@ -68,6 +69,7 @@ export function usePageTransition() {
 
     let cancelled = false
     let entrances: Animation[] = []
+    stopSound()
     function reveal() {
       if (!cancelled) entrances = revealPage(motion?.kind === 'deck')
     }
@@ -133,6 +135,7 @@ export function usePageTransition() {
       document.querySelector('[data-shared-tile]')?.removeAttribute('data-shared-tile')
     }
 
+    const play = launch && prepareLaunch()
     capture('out')
     const transition = document.startViewTransition(async () => {
       if (cancelled) return
@@ -143,9 +146,13 @@ export function usePageTransition() {
       })
       if (!cancelled) capture('in')
     })
+    transition.ready.then(() => {
+      if (play && !cancelled && document.querySelector('main[data-complete="false"]')) {
+        play(launch === 'horizon' ? 'horizon' : 'imprint')
+      }
+    }, () => {})
     // If the browser skips capture, the sections can still enter normally.
     if (motion.kind === 'menu' || (motion.kind === 'deck' && motion.back)) transition.ready.then(reveal, reveal)
-    else transition.ready.catch(() => {})
     transition.finished.then(() => { if (!cancelled) clear() })
     return () => {
       cancel()

@@ -35,7 +35,7 @@ export function useCardStack<T>(
       {render(value, leaving)}
     </section>
   }
-  const stack = <div className={styles.stack} data-cycle={last && motion?.action}
+  const stack = <div className={styles.stack} data-cycle={item && last && motion?.action}
     style={{ '--pull': last ? motion?.pull : 0 } as CSSProperties}>
     {last && round(last, true)}
     {item && round(item, false)}

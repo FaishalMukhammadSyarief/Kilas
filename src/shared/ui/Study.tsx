@@ -155,7 +155,7 @@ export function FlashcardSurface({ direction = 'vertical', deck, icon: Icon, fro
 
   // Capture the axis only on a flip. Changing the setting keeps the current side still.
   const flip = () => {
-    playSound(answer ? 'back' : 'flip')
+    playSound('flip')
     setTurn({ flipped: !flipped, axis: direction })
     onFlip?.(!answer)
   }

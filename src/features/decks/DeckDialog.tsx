@@ -39,7 +39,7 @@ export function DeckDialog({ panel, onClose }: Props) {
           const changes = { name: name.trim(), art, folder }
           const id = deck?.id ?? crypto.randomUUID()
           const ok = await save(saveDeck(id, changes, deck, panel.mode === 'create' && panel.bookmarked),
-            deck ? { message: moving ? 'Deck moved.' : 'Deck updated.' } : undefined, 'save')
+            deck ? { message: moving ? 'Deck moved.' : 'Deck updated.' } : undefined)
           if (!ok) {
             setBusy(false)
             setFailed(true)

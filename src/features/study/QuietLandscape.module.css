@@ -33,40 +33,40 @@
 
 /* A single swell follows the last card. The original scene is also the final frame. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-complete=true] .scene {
+  [data-complete=true]:not([data-instant]) .scene {
     .print {
       transform-origin: left bottom;
-      animation: breathe 3s ease-in-out .2s;
+      animation: breathe 1.63s ease-in-out .32s;
     }
     .plane:last-child .print { transform-origin: center bottom; }
     .sun {
       transform-box: fill-box;
       transform-origin: center;
-      animation: sunrise 2.8s ease-in-out .25s;
+      animation: sunrise 1.5s ease-in-out .43s;
     }
-    .cloud { animation: drift 2.6s ease-in-out .35s; }
+    .cloud { animation: drift 1.48s ease-in-out .39s; }
     .flag {
       transform-box: fill-box;
       transform-origin: right center;
-      animation: flutter 2.45s ease-in-out .55s;
+      animation: flutter 1.24s ease-in-out .58s;
     }
     .boat {
       transform-origin: 146px 231px;
-      animation: rock 2.8s ease-in-out .2s;
+      animation: rock 1.58s ease-in-out .34s;
     }
-    .birds { animation: soar 2.75s ease-in-out .4s; }
-    .ripples { animation: drift 2.35s ease-in-out .55s reverse; }
-    .wave { animation: swell 2.45s ease-in-out .3s; }
-    .ridge { animation: rise 2.45s ease-in-out .3s; }
-    .snow { animation: alpenglow 1.95s ease-in-out .6s; }
-    .planet { animation: tilt 2.85s ease-in-out .2s; }
-    .satellite { animation: orbit 2.65s cubic-bezier(.4,0,.25,1) .35s; }
-    .print use { animation: glint 1.65s ease-in-out .55s; }
-    .print use:nth-of-type(2) { animation-delay: .85s; }
-    .print use:nth-of-type(3) { animation-delay: 1.15s; }
+    .birds { animation: soar 1.56s ease-in-out .38s; }
+    .ripples { animation: drift 1.36s ease-in-out .55s reverse; }
+    .wave { animation: swell 1.5s ease-in-out .38s; }
+    .ridge { animation: rise 1.5s ease-in-out .38s; }
+    .snow { animation: alpenglow 1.2s ease-in-out .59s; }
+    .planet { animation: tilt 1.58s ease-in-out .36s; }
+    .satellite { animation: orbit 1.6s cubic-bezier(.4,0,.25,1) .35s; }
+    .print use { animation: glint 1s ease-in-out .48s; }
+    .print use:nth-of-type(2) { animation-delay: .58s; }
+    .print use:nth-of-type(3) { animation-delay: .68s; }
   }
   @keyframes breathe {
-    36% { opacity: 1; transform: scale(1.035); }
+    45% { opacity: 1; transform: scale(1.035); }
   }
   @keyframes sunrise {
     42% { translate: 0 -24px; scale: 1.075; filter: drop-shadow(0 0 19px #e7be6180); }
@@ -77,8 +77,8 @@
     40%, 78% { transform: skewY(-5deg); }
   }
   @keyframes rock {
-    29% { transform: translate(5px, -6px) rotate(4deg); }
-    60% { transform: translate(2px, 2px) rotate(-2.5deg); }
+    29% { transform: translate(5px, -6px) rotate(3deg); }
+    60% { transform: translate(2px, 2px) rotate(-1.8deg); }
     83% { transform: rotate(1deg); }
   }
   @keyframes soar { 48% { translate: 26px -20px; } }

@@ -1,73 +1,75 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { studyClips } from '../src/shared/sound/clips.ts'
-import { cueGain } from '../src/shared/sound/mix.ts'
-import { synthesize } from '../src/shared/sound/tones.ts'
+import { clipUrl, clips, cues, cueGain } from '../src/shared/sound/clips.ts'
 
-const cues = ['press', 'page', 'shuffle', 'detent', 'bookmark',
-  'unmark', 'save', 'undo', 'Again', 'Hard', 'Good', 'Easy']
+function samples(cue) {
+  const wav = readFileSync(clipUrl(cue))
+  assert.equal(wav.toString('ascii', 8, 12), 'WAVE')
+  assert.equal(wav.readUInt16LE(20), 1)
+  assert.equal(wav.readUInt16LE(22), 2)
+  assert.equal(wav.readUInt32LE(24), 48000)
+  assert.equal(wav.readUInt16LE(34), 16)
+  assert.equal(wav.toString('ascii', 36, 40), 'data')
+  assert.equal(wav.length - 44, clips[cue].ms * 48 * 4)
+  return new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2)
+}
 
-test('stereo cues start and end at silence, have headroom and survive mono playback', () => {
-  for (const rate of [44100, 48000, 96000]) {
-    for (const cue of cues) {
-      const [left, right] = synthesize(cue, rate)
-      assert.equal(left.length, right.length)
-      assert.ok(left.length <= rate / 3, cue)
-      assert.notDeepEqual(left, right)
-      for (const channel of [left, right]) {
-        assert.equal(Math.abs(channel[0]), 0, cue)
-        assert.equal(Math.abs(channel.at(-1)), 0, cue)
-        const peak = channel.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
-        assert.ok(peak > .025 && peak < .8, cue + ' peak ' + peak)
-      }
-      const correlation = left.reduce((sum, value, i) => sum + value * right[i], 0)
-      assert.ok(correlation > 0, cue)
+test('every local cue has clean endpoints, mono compatibility and headroom', () => {
+  for (const cue of cues) {
+    const x = samples(cue)
+    let peak = 0, power = 0, mono = 0
+    for (let i = 0; i < x.length; i += 2) {
+      peak = Math.max(peak, Math.abs(x[i]), Math.abs(x[i + 1]))
+      power += x[i] ** 2 + x[i + 1] ** 2
+      mono += (x[i] + x[i + 1]) ** 2 / 2
     }
+    assert.ok(peak > 20000 && peak < 26000, cue)
+    assert.ok(mono > .65 * power, cue)
+    assert.ok(!x[0] && !x[1] && !x.at(-1) && !x.at(-2), cue)
+    assert.ok(peak / 32768 * cueGain(cue, 100) < .08, cue)
+    assert.ok(Math.abs(cueGain(cue, 40) - .4 * cueGain(cue, 100)) < 1e-8)
   }
 })
 
-test('everyday cues stay lighter than study feedback', () => {
-  const rate = 48000
-  function energy(cue) {
-    return synthesize(cue, rate)[0].reduce((sum, value) => sum + value * value, 0)
-  }
-  assert.ok(energy('press') < energy('Again'))
-  for (const cue of ['Again', 'Hard', 'Good', 'Easy']) {
-    const [left] = synthesize(cue, rate)
-    const tail = left.slice(rate * .05)
-    assert.ok(tail.every(value => Math.abs(value) < .025), cue)
-  }
-})
-
-test('clicks stay below slides and rating peaks stay within 2 dB across volume settings', () => {
-  const peaks = new Map(cues.map(cue => [cue, Math.max(...synthesize(cue, 48000).map(channel =>
-    channel.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)))]))
-  for (const volume of [1, 40, 100]) {
-    const level = cue => 20 * Math.log10(peaks.get(cue) * cueGain(cue, volume))
-    assert.ok(level('press') < level('page'))
-    const ratings = ['Again', 'Hard', 'Good', 'Easy'].map(level)
-    assert.ok(Math.max(...ratings) - Math.min(...ratings) < 2)
-    for (const cue of [...cues, 'flip', 'back', 'complete']) {
-      assert.ok(Math.abs(cueGain(cue, volume) - cueGain(cue, 100) * volume / 100) < 1e-8)
+test('card movement stays soft and the high band remains below 5% of energy', () => {
+  for (const cue of ['flip', 'page', 'shuffle']) {
+    const x = samples(cue)
+    let energy = 0, difference = 0
+    for (let i = 0; i < x.length; i++) {
+      energy += x[i] ** 2
+      difference += (x[i] - 2 * (x[i - 2] ?? 0) + (x[i - 4] ?? 0)) ** 2
     }
-    assert.equal(cueGain('flip', volume), cueGain('back', volume))
+    // Per-channel second difference has power gain (2 sin(pi f/Fs))^4,
+    // monotone to Nyquist. Dividing by the gain at 6 kHz bounds the band above.
+    const bound = difference / (2 * Math.sin(Math.PI / 8)) ** 4
+    assert.ok(bound < .05 * energy, cue)
+    const gain = cueGain(cue, 40) / 32768
+    assert.ok(gain * 24000 < .018, cue)
+    // Check the loudest 20 ms, even when the sample peak is low.
+    const window = 20 * 48 * 2
+    let power = 0, loudest = 0
+    for (let i = 0; i < x.length; i++) {
+      power += x[i] ** 2 - (x[i - window] ?? 0) ** 2
+      loudest = Math.max(loudest, power)
+    }
+    assert.ok(20 * Math.log10(gain * Math.sqrt(loudest / window)) < -46, cue)
   }
 })
 
-test('local study clips keep their duration and balanced playback peaks', () => {
-  const peaks = {}
-  for (const [cue, url] of Object.entries(studyClips)) {
-    const wav = readFileSync(url)
-    assert.equal(wav.toString('ascii', 8, 12), 'WAVE')
-    assert.equal(wav.readUInt16LE(20), 1)
-    assert.equal(wav.readUInt16LE(34), 16)
-    const duration = wav.readUInt32LE(40) / wav.readUInt32LE(28)
-    assert.ok(Math.abs(duration - (cue === 'flip' ? .356 : 3.24)) < .001)
-    let peak = 0
-    for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)))
-    peaks[cue] = peak / 32768 * cueGain(cue, 100)
+test('the sound catalogue is limited to cards and session boundaries', () => {
+  assert.deepEqual([...cues].sort(), ['complete', 'flip', 'horizon', 'imprint', 'page', 'shuffle'])
+})
+
+test('the strongest movement aligns with the corresponding card animation', () => {
+  const accents = { flip: 210, page: 100, shuffle: 550, horizon: 390, imprint: 340, complete: 870 }
+  for (const cue of cues) {
+    const x = samples(cue)
+    let peak = 0, at = 0
+    for (let i = 0; i < x.length; i += 960) {
+      const power = x.subarray(i, i + 960).reduce((sum, s) => sum + s * s, 0)
+      if (power > peak) { peak = power; at = i / 96 + 5 }
+    }
+    assert.ok(Math.abs(at - accents[cue]) <= 40, cue + ' at ' + at)
   }
-  assert.ok(peaks.flip > .02 && peaks.flip < .06)
-  assert.ok(peaks.complete > peaks.flip && peaks.complete < 1.6 * peaks.flip)
 })

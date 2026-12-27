@@ -1,5 +1,3 @@
-import { prepareSound } from '../../shared/sound/sound'
-import type { Cue } from '../../shared/sound/tones'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -64,12 +62,10 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     </main>
   )
 
-  async function save(write: Promise<unknown>, success?: Notice, cue?: Cue) {
-    const sound = cue && prepareSound()
+  async function save(write: Promise<unknown>, success?: Notice) {
     try {
       const result = await write
       if (result === 0 || result === false) throw new Error('No record changed')
-      if (cue) sound?.(cue)
       if (success) notify(success)
       return true
     } catch {
@@ -79,11 +75,8 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   }
 
   async function change(deck: DeckRecord, field: 'archived' | 'bookmarked', confirmed = false) {
-    const sound = prepareSound()
     try {
       const { next, affected } = await toggleDeck(deck, field, confirmed ? 'confirm' : 'check')
-      if (field === 'bookmarked') sound?.(next.bookmarked ? 'bookmark' : 'unmark')
-      else sound?.('detent')
       const message = field === 'bookmarked'
         ? (next.bookmarked ? 'Deck bookmarked.' : 'Bookmark removed.')
         : (next.archived ? 'Deck archived.' : 'Deck restored.')
@@ -103,7 +96,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
 
   const collection: Collection = {
     ...data, save, notify,
-    addFolder: folder => save(addFolder(folder), { message: 'Folder created.' }, 'save'),
+    addFolder: folder => save(addFolder(folder), { message: 'Folder created.' }),
     create: (folder = '', bookmarked = false) => setPanel({ mode: 'create', folder, bookmarked }),
     move: deck => setPanel({ mode: 'move', deck }),
     edit: deck => setPanel({ mode: 'edit', deck }),

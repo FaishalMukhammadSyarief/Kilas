@@ -23,7 +23,7 @@ export function FolderActions({ folder }: { folder: Folder }) {
     ]} />
     {editing && <Dialog title="Edit folder" onClose={() => setEditing(undefined)}>
       {close => <FolderForm folders={folders} original={editing} close={close}
-        onSave={next => save(changeFolder(editing, next), { message: 'Folder updated.' }, 'save')} />}
+        onSave={next => save(changeFolder(editing, next), { message: 'Folder updated.' })} />}
     </Dialog>}
     {removing && <Dialog title="Remove folder?" canDismiss={() => !busy} onClose={() => setRemoving(undefined)}>
       {close => <>
@@ -33,7 +33,7 @@ export function FolderActions({ folder }: { folder: Folder }) {
           <Button variant="secondary" onClick={close} disabled={busy}>Cancel</Button>
           <Button variant="danger" disabled={busy} onClick={async () => {
             setBusy(true)
-            if (await save(changeFolder(removing), { message: 'Folder removed.' }, 'save')) close()
+            if (await save(changeFolder(removing), { message: 'Folder removed.' })) close()
             setBusy(false)
           }}>Remove folder</Button>
         </Cluster>
@@ -61,7 +61,7 @@ export function MoveExisting({ folder }: { folder: Folder }) {
           <Button disabled={busy || !deck} onClick={async () => {
             if (!deck) return
             setBusy(true)
-            if (await save(saveDeck(deck.id, { ...deck, folder: folder.id }, deck), { message: 'Deck moved.' }, 'save')) close()
+            if (await save(saveDeck(deck.id, { ...deck, folder: folder.id }, deck), { message: 'Deck moved.' })) close()
             setBusy(false)
           }}>Move deck</Button>
         </Cluster>

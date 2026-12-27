@@ -1,3 +1,5 @@
+import { clips, cues } from '../../shared/sound/clips'
+import { playSound, useSoundSettings } from '../../shared/sound/sound'
 import { useState } from 'react'
 import {
   Bookmark, CheckCircle2, CircleAlert, CircleX, Heart, Info,
@@ -164,6 +166,31 @@ function TokenExamples() {
   )
 }
 
+function SoundLab() {
+  const { enabled } = useSoundSettings()
+  return (
+    <Card>
+      <h2>Sound effects</h2>
+      <Stack className={styles.examples}>
+        {!enabled && <p>Enable sound effects in Settings to listen.</p>}
+        {Array.from(new Set(cues.map(cue => clips[cue].group))).map(group => (
+          <Stack key={group}>
+            <h3>{group}</h3>
+            <Cluster>
+              {cues.filter(cue => clips[cue].group === group).map(cue => (
+                <Button key={cue} disabled={!enabled} size="small" variant="secondary"
+                  onClick={() => playSound(cue, true)}>
+                  {cue} · {clips[cue].ms} ms
+                </Button>
+              ))}
+            </Cluster>
+          </Stack>
+        ))}
+      </Stack>
+    </Card>
+  )
+}
+
 export default function DesignLab() {
   const [notice, setNotice] = useState<(Notice & { id: number })>()
   function notify(next: Notice) {
@@ -190,6 +217,7 @@ export default function DesignLab() {
         <SurfaceLab />
         <RatingLab />
         <ProgressLab />
+        <SoundLab />
         <TokenExamples />
       </Grid>
       {notice && <Toast {...notice} onDismiss={() => setNotice(undefined)} />}

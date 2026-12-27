@@ -1,4 +1,3 @@
-import { playSound } from '../sound/sound'
 import { Link, type LinkProps } from 'react-router'
 import { useId, type ComponentProps } from 'react'
 import { LayoutGrid, List, type LucideIcon } from 'lucide-react'
@@ -18,7 +17,7 @@ type SegmentProps = ComponentProps<'div'> & {
 export function Segments({ label, compact, prominent, className = '', ...props }: SegmentProps) {
   return <div role="radiogroup" aria-label={label} data-compact={compact}
     className={`${prominent ? styles.selector : styles.segments} ${className}`}
-    onChange={() => playSound('detent')} {...props} />
+    {...props} />
 }
 
 export function LayoutSwitch({ value, onChange, compact }: SwitchProps) {

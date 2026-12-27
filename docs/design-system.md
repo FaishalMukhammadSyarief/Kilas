@@ -24,19 +24,19 @@ Use [Study Setup](../src/features/study/StudySetup.tsx) as the visual baseline f
 
 ## Sound
 
-Button activation gets a short, dry click. An action with dedicated feedback takes priority, including writes that wait for confirmation. Hover, scrolling, page loads and typing stay quiet.
+Use [real playing cards](../src/shared/sound/audio/CREDITS.md) only for physical card movement and session boundaries. Menus, navigation, preferences, ratings, automatic advances, bookmarks, saves and Undo are silent. Each action retains visual feedback.
 
-Card turns in either direction use a soft 356 ms whoosh. Ratings vary the damping of the same impact. The last accepted rating or Free Review finish plays a 3.24 s musical cue in place of the usual tap. Every action still has visual feedback.
+A turn lifts a single card, a manual swipe slides it and Shuffle briefly fans a packet. Keep cancelled gestures silent. Start, restart and resume follow the selected transition at ViewTransition.ready. Horizon spreads the cards. Imprint folds them together at the gold line before they reopen. Let the sound fade before reading begins.
 
-`src/shared/sound/` caches Web Audio buffers on demand. The service worker precaches the two local study WAV files. Start audio from a user gesture and use `prepareSound()` before async work so the cue can wait for success. Settings and the player share the browser-local mute preference. The preview plays the completion sound.
+On an accepted final rating or explicit Free Review finish, gather the cards as the stack closes. The same quiet release accompanies all three illustrations. Skip session sounds on reload, reduced motion and immediate transitions. Stop playback on mute, exit, Undo or a hidden tab.
 
-Use the card flip as the quiet reference. `src/shared/sound/mix.ts` adjusts each cue in decibels before applying the user's volume, including mid-playback changes. Check short attacks and sustained levels when adjusting the mix. See [study clip credits](../src/shared/sound/audio/CREDITS.md).
+Settings previews the card gestures, selected entrance and finish. Design Lab exposes the entire [catalogue](../src/shared/sound/clips.ts). Check peaks, short-term energy, mono playback and repeated interactions when editing the recordings. The service worker precaches all six WAV files.
 
 ## Motion preview
 
 In Design Lab, choose 1×, 0.5× or 0.25×. Replay runs the completion example next to the button. Reduced motion takes precedence over speed and respects the system setting. The preview resets on leaving the lab.
 
-Use the shared motion tokens for press (80 ms), state changes (140–220 ms), spring release (240 ms) and goal completion (620 ms). Keep the hit area stable when changing labels or selecting filters. Tooltips wait 400 ms on first hover and appear immediately for keyboard focus and nearby icons within 300 ms.
+Use the shared motion tokens for press (80 ms), state changes (140–220 ms), spring release (240 ms) and goal completion (620 ms). Keep the hit area stable when changing labels or selecting filters. Tooltips wait 700 ms on each mouse hover, including when moving between nearby icons. Keyboard focus shows them immediately.
 
 ## Editorial Workspace
 
@@ -50,7 +50,7 @@ Use the relationship between screens to choose the movement. Follow [Material De
 
 - **Workspace** — Sidebar links show the full heading immediately. Only the period moves, following a 600 ms arc with a 9 px lift. Reveal the remaining sections in reading order over 400 ms each. Mark wrappers with `data-page-group` to reveal their children separately. Library decks enter individually in both grid and list layouts, including on return from a deck. Space entrances up to 70 ms apart and compress the interval for larger groups so the last visible item starts within 280 ms. Keep Today's gallery together.
 - **Deck** — Move horizontally between a gallery and its detail page. Carry the selected tile to the heading and back. Allow 650 ms to open and 550 ms to return.
-- **Study** — Let the review panel change shape and reveal the illustrated preview from the right. Carry a single desktop wordmark into the header as the sidebar withdraws. Allow 750 ms to enter and 650 ms to leave. Resume goes straight to the saved queue with the selected Horizon or Imprint entrance. From Today or deck details the selected Resume button becomes the stack. From Setup the preview fan closes as it does for a new session.
+- **Study** — Fade the panel text as the camera moves past the foreground. Dissolve into the wider landscape, then lift and fan out the cards inside the frame. On return, tuck the cards away before bringing the panel text back. Carry a single desktop wordmark into the header as the sidebar withdraws. Allow 750 ms to enter and 650 ms to leave. Resume goes straight to the saved queue with the selected Horizon or Imprint entrance. From Today or deck details the selected Resume button becomes the stack. From Setup the preview fan closes as it does for a new session.
 
 The [route coordinator](../src/app/usePageTransition.ts) waits for React to commit the next screen before capturing it. Browser history restores recent scroll positions. A new navigation can interrupt an animation. Same-page links and initial redirects skip the choreography. Reduced motion opens pages directly. Without the [View Transition API](https://developer.chrome.com/docs/web-platform/view-transitions/same-document), keep the gradual workspace entrance, use a 320 ms fade for deck and study navigation and open new sessions directly.
 
@@ -82,11 +82,11 @@ Swipe right for the next card and left for the previous one. The arrow keys foll
 
 Keep the fan centered. A rightward drag moves the front sheet and reveals the next card at its resting angle. Only after release does the next card straighten as the old one tucks behind it. A leftward drag pulls the rearmost card out with its deck number visible. On release it clears the fan and settles on top. Cancelled drags restore the same stack. Remove layers as the queue shrinks. Reduced motion swaps cards immediately.
 
-On completion, replace the progress tracker with a centered mode name. Let the landscape move once with the completion cue. Rock the boat, lift the sun behind the peaks or carry the satellite around its ring. Start the center illustration while the scene is in motion, then reveal the outcome and controls. Return the scene to rest within 3.2 seconds. Skip the choreography for reduced motion. Use flat shapes to echo the sailboat, summit flag or planetary orbit in the center. Pair the illustration with a short outcome, a mode-specific breakdown where applicable, and actions to study again or leave.
+On completion, replace the progress tracker with a centered mode name. Let the landscape move once with the completion cue. Rock the boat, lift the sun behind the peaks or carry the satellite around its ring. Start the center illustration while the scene is in motion, then reveal the outcome and controls. Return the scene to rest within 1.95 seconds. Skip the choreography for reduced motion. Use flat shapes to echo the sailboat, summit flag or planetary orbit in the center. Pair the illustration with a short outcome, a mode-specific breakdown where applicable, and actions to study again or leave.
 
 ### Library and decks
 
-Library places search, filters, sorting and the layout switch above the results. [Deck](../src/shared/ui/Deck.tsx) provides the animated icon stack and segmented controls. The compact Grid/List switch moves in 220 ms. Bookmarks and Study Setup share the prominent selector with a 340 ms slide and the same selection sound. Reduced motion skips the transitions. Deck links preserve the originating view. A bookmarked card link focuses its numbered row. Seven-day intervals describe scheduling progress and 100% requires every card to meet that threshold. Mastery Mode does not change the schedule.
+Library places search, filters, sorting and the layout switch above the results. [Deck](../src/shared/ui/Deck.tsx) provides the animated icon stack and segmented controls. The compact Grid/List switch moves in 220 ms. Bookmarks and Study Setup share the prominent selector with a 340 ms slide. Reduced motion skips the transitions. Deck links preserve the originating view. A bookmarked card link focuses its numbered row. Seven-day intervals describe scheduling progress and 100% requires every card to meet that threshold. Mastery Mode does not change the schedule.
 
 Archive shows Restore directly. Folder headings repeat the sidebar color and offer rename, recolor and removal. The empty state offers creation and moving an existing deck. Deck menus can change membership directly. Tablet widths from 768 through 1023 px default to the dock until the user chooses a sidebar preference.
 

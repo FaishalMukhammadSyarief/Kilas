@@ -1,5 +1,5 @@
 import { estimate } from './progress'
-import { prepareSound } from '../../shared/sound/sound'
+import { warmSounds } from '../../shared/sound/sound'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronDown, Clock3, Layers, Library, Play, RotateCcw, Shuffle, SlidersHorizontal, X } from 'lucide-react'
@@ -97,14 +97,13 @@ export function StudySetup({ onFreeReview }: { onFreeReview: (session: Session) 
 
   async function start(replace?: Session) {
     if (!limit || locked) return
-    const sound = prepareSound()
+    warmSounds()
     setBusy(true)
     try {
       const result = await begin(mode, deckId, {
         size: limit, selection, order: order || targeted ? preview.map(card => card.id) : undefined, replace,
       })
       if (result) {
-        sound?.('page')
         if (typeof result === 'string') setStarting(result)
         else {
           onFreeReview(result)

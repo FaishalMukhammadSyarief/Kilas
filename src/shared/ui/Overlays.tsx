@@ -69,7 +69,7 @@ export function Dialog({ title, children, onClose, drawer, wide, className = '',
   )
 }
 
-const recentTooltips = new WeakMap<Element, number>()
+const tooltipHoverDelay = 700
 
 export function Tooltip({ text, children }: { text: string; children: ReactNode }) {
   const [visible, setVisible] = useState(false)
@@ -101,33 +101,27 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
     return () => bubble.hidePopover()
   }, [visible, text])
 
-  function hide() {
-    const group = ref.current?.parentElement
-    if (visible && group) recentTooltips.set(group, performance.now())
+  const hide = useCallback(() => {
     setPending(false)
     setVisible(false)
-  }
+  }, [])
 
   useEffect(() => {
     if (!pending && !visible) return
-    const timer = pending ? window.setTimeout(show, 400) : undefined
-    const dismiss = () => {
-      setPending(false)
-      setVisible(false)
-    }
+    const timer = pending ? window.setTimeout(show, tooltipHoverDelay) : undefined
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') dismiss()
+      if (event.key === 'Escape') hide()
     }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', dismiss, true)
-    window.addEventListener('resize', dismiss)
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
     return () => {
       window.clearTimeout(timer)
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', dismiss, true)
-      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
     }
-  }, [pending, visible, show])
+  }, [pending, visible, show, hide])
 
   return (
     <span
@@ -136,10 +130,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       onFocus={event => { if (event.target.matches(':focus-visible')) show() }}
       onBlur={hide}
       onPointerEnter={event => {
-        if (event.pointerType !== 'mouse' || !text) return
-        const last = recentTooltips.get(event.currentTarget.parentElement!)
-        if (last && performance.now() - last < 300) show()
-        else setPending(true)
+        if (event.pointerType === 'mouse' && text && !visible) setPending(true)
       }}
       onPointerLeave={hide}
       onClick={hide}

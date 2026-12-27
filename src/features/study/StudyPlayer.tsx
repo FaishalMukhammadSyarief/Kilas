@@ -1,6 +1,6 @@
 import { sessionProgress } from './progress'
-import { playSound, prepareSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { playSound, stopSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowLeftRight, Check, Shuffle, Undo2, Volume2, VolumeX, X } from 'lucide-react'
 import { bookmarkCard } from '../../data/records'
@@ -10,6 +10,7 @@ import { ratings, type Rating } from '../../engine/review'
 import { Button } from '../../shared/ui/Controls'
 import { DeckIcon } from '../../shared/ui/Deck'
 import { EmptyState } from '../../shared/ui/EmptyState'
+import { Tooltip } from '../../shared/ui/Overlays'
 import { Progress } from '../../shared/ui/Progress'
 import { FlashcardSurface, RatingControls } from '../../shared/ui/Study'
 import { useProgressValue } from '../../shared/ui/useProgressValue'
@@ -33,10 +34,10 @@ function useNavigation(session: Session | undefined, setReview: (next: Session) 
     const direction = action === 'previous' ? -1 : 1
     const length = session.queue.length
     setCursor({ revision: session.revision, index: (index + direction + length) % length, action, pull })
-    if (!free) return
-    const cues = { next: 'page', previous: 'page', shuffle: 'shuffle', reverse: 'back', finish: 'complete' } as const
-    setReview(browse(session, action))
-    playSound(cues[action])
+    if (free) setReview(browse(session, action))
+    if (action !== 'finish') {
+      playSound(action === 'reverse' ? 'flip' : action === 'shuffle' ? 'shuffle' : 'page')
+    }
   }
   useEffect(() => {
     if (!session) return
@@ -119,14 +120,10 @@ function Round({ session, deck, card, number, remember, controls, leaving }: Han
 
   async function grade(rating: Rating) {
     if (selected || !answer || free) return
-    const sound = prepareSound()
     setSelected(practice ? (rating === 'Good' ? 'Remembered' : 'Not yet') : rating)
     try {
       const result = await rate(session, rating, remember, card.id)
-      if (result.accepted) {
-        sound?.(result.completed ? 'complete' : rating)
-        return
-      }
+      if (result.accepted) return
       notify({ tone: 'error', message: 'This question has changed. Your rating was not applied.' })
     } catch {
       notify({ tone: 'error', message: 'Could not save your answer. Try again.' })
@@ -153,7 +150,7 @@ function Round({ session, deck, card, number, remember, controls, leaving }: Han
         onSwipe={controls.swipe} adjacent={adjacent} leaving={leaving} number={formatCardNumber(number)}
         depth={Math.min(3, session.queue.length)} art={{ question: <QuestionPrint mode={session.mode}/>, answer: <CardPrint mode={session.mode}/> }}
         front={card.front} back={card.back} cardId={card.id} markdown={card.markdown} reversed={session.reversed} bookmarked={card.bookmarked} onFlip={setAnswer}
-        onBookmark={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
+        onBookmark={() => save(bookmarkCard(card))} />
       {!free && <div className={styles.response}>
         {answer && (!leaving || selected) && <RatingControls mode={practice ? 'mastery' : 'recall'} value={selected} session
             onRate={label => grade(practice ? label === 'Remembered' ? 'Good' : 'Again' : label as Rating)} />
@@ -189,11 +186,10 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   }
   async function revert() {
     if (!canUndo) return
-    const sound = prepareSound()
+    stopSound()
     setUndo(undefined)
     try {
       await undo.run()
-      sound?.('undo')
       notify({ message: 'Rating undone.' })
     } catch {
       notify({ tone: 'error', message: 'Unable to undo. Check the latest card and session.' })
@@ -214,6 +210,16 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   })
 
   const completed = session?.queue.length === 0 && done > 0
+  const instant = typeof document.startViewTransition !== 'function'
+  // Match the local rating receipt to the committed summary. Reloads and changes
+  // from another tab have no matching receipt and must not celebrate.
+  const celebrated = useRef<string | undefined>(undefined)
+  const finish = completed && (canUndo || controls.action === 'finish') ? session : undefined
+  useLayoutEffect(() => {
+    if (!finish || celebrated.current === finish.revision) return
+    celebrated.current = finish.revision
+    if (!instant && !matchMedia('(prefers-reduced-motion: reduce)').matches) playSound('complete')
+  }, [finish, instant])
   if (!session || (!completed && (!card || !deck || deck.archived))) return (
     <main className="startup">
       <EmptyState scene="decks" title="Session unavailable" description="Return to Today to open a current session.">
@@ -224,7 +230,7 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
   const mode = session.mode === 'marked' ? 'practice' : session.mode
   const ModeIcon = modeIcons[mode]
   return (
-    <main className={styles.player} data-mode={mode} data-complete={completed}>
+    <main className={styles.player} data-mode={mode} data-complete={completed} data-instant={instant || undefined}>
       <QuietLandscape mode={mode}/>
       <header className={styles.bar}>
         <div className={styles.brand} data-wordmark>kilas<span>.</span></div>
@@ -236,9 +242,11 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
           {!completed && <Progress value={done} displayed={displayed} max={total} variant="thin" label="Session progress" />}
         </div>
         <div className={styles.actions}>
-          <Button variant="ghost" aria-label={soundLabel} title={soundLabel} onClick={() => setSoundSettings({ enabled: !enabled })}>
-            {enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </Button>
+          <Tooltip text={soundLabel}>
+            <Button variant="ghost" aria-label={soundLabel} onClick={() => setSoundSettings({ enabled: !enabled })}>
+              {enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </Button>
+          </Tooltip>
           {canUndo && <Button variant="ghost" aria-label="Undo rating" aria-keyshortcuts="Z" onClick={revert}>
             <Undo2 size={17}/><span>Undo</span>
           </Button>}
@@ -248,9 +256,9 @@ export function StudyPlayer({ initialReview }: { initialReview?: Session }) {
           </Button>
         </div>
       </header>
-      <CardStack key={session.id} hand={card && deck ? {
+      {!(completed && instant) && <CardStack key={session.id} hand={card && deck ? {
         session, card, deck, number: cardNumbers.get(card.id)!, remember: setUndo, controls,
-      } : undefined}/>
+      } : undefined}/>}
       {completed && <SessionSummary session={session} onExit={exitStudy} fromDeck={fromDeck}/>}
     </main>
   )

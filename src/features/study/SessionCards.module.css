@@ -1,3 +1,4 @@
+:root[data-panel][data-back] .arrival { view-transition-name: panel-fan; }
 :root[data-launch=horizon] .stage { view-transition-name: study-scene; }
 :root[data-launch=imprint] .stage { view-transition-name: study-plate; }
 .stage {
@@ -148,6 +149,16 @@
   .sheet[data-move='behind'] { animation: passBehind var(--turn) both; }
   .sheet[data-move='in'] .question { visibility: visible; }
 
+  /* Keep the incoming stack inside the live landscape as its frame moves. */
+  :root[data-panel][data-phase=in] .arrival:not([data-enter]) {
+    --fan-delay: 430ms;
+    --fan-time: 320ms;
+    animation: liftFan 440ms var(--scene-ease) 310ms both;
+  }
+  @keyframes liftFan {
+    from { opacity: 0; transform: translateY(24%) scale(.87); }
+  }
+
   /* Start the stack's rise as the horizon settles. */
   .stage {
     --scene-time: calc(760ms * var(--motion-factor));
@@ -179,16 +190,18 @@
     transition: opacity var(--motion-panel), transform var(--motion-panel);
   }
   .arrival[data-enter] {
+    --fan-delay: calc(var(--card-delay) + 300ms * var(--motion-factor));
+    --fan-time: calc(500ms * var(--motion-factor));
     transition: transform calc(820ms * var(--motion-factor)) cubic-bezier(.18,.8,.2,1.04) var(--card-delay);
   }
   .arrival[data-enter]:focus-within { transition: none; }
   @starting-style {
     .arrival[data-enter] { transform: translateY(108%) rotate(-6deg) scale(.91); }
   }
-  .arrival[data-enter] .sheet:not([data-side='0']):not([data-move]),
-  .arrival[data-enter] .fan > button::before {
-    animation: unfold calc(500ms * var(--motion-factor)) cubic-bezier(.22, .8, .28, 1.08)
-      calc(var(--card-delay) + 300ms * var(--motion-factor)) both;
+  .arrival[data-enter], :root[data-panel][data-phase=in] .arrival {
+    .sheet:not([data-side='0']):not([data-move]), .fan > button::before {
+      animation: unfold var(--fan-time) cubic-bezier(.22, .8, .28, 1.08) var(--fan-delay) both;
+    }
   }
 }
 

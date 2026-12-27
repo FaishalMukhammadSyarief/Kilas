@@ -58,7 +58,7 @@ html:has(.player) { scrollbar-gutter: auto; }
 .tracker span { font: var(--type-meta); color: var(--color-muted); }
 .actions, .links, .title { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .actions { justify-self: end; gap: 4px; white-space: nowrap; }
-.actions > button { padding-inline: 12px; }
+.actions button { padding-inline: 12px; }
 .tools {
   display: flex;
   align-items: center;
@@ -140,19 +140,22 @@ html:has(.player) { scrollbar-gutter: auto; }
   .response > div { animation: enter var(--motion-panel) 165ms backwards; }
   .round[inert] .response { animation: fadeRating 150ms ease-out 210ms forwards; }
   @keyframes fadeRating { to { opacity: 0; } }
-  .medal { animation: reveal 900ms cubic-bezier(.18,.85,.26,1.05) 750ms backwards; }
+  /* The same landing beat in Arrival, Summit and Orbit. */
+  .finish { --landing: 1060ms; }
+  .medal { animation: reveal 810ms cubic-bezier(.18,.88,.27,1.04) 750ms backwards; }
   .player[data-mode=review] .medal { animation-name: revolve; }
-  .sparks { transform-origin: center; animation: sparkle 640ms ease-out 1040ms backwards; }
+  .sparks { transform-origin: center; animation: sparkle 570ms cubic-bezier(.16,.76,.26,1) var(--landing) backwards; }
   .boat { animation: sail 820ms ease-out 790ms backwards; }
-  .flag { animation: enter 480ms ease-out 1080ms backwards; }
-  .report :is(h2,p) { animation: enter 600ms ease-out 1100ms backwards; }
+  .flag { animation: enter 440ms ease-out var(--landing) backwards; }
+  .report :is(h2,p) { animation: enter 540ms ease-out calc(var(--landing) + 20ms) backwards; }
   .links, .report dl { animation: enter 600ms ease-out 1350ms backwards; }
+  .player[data-instant] .finish :is(.medal, .sparks, .boat, .flag, h2, p, dl, .links),
   .finish:focus-within:has(:focus-visible) .links { animation: none; }
   @keyframes enter { from { opacity: 0; translate: 0 10px; } }
   @keyframes reveal { from { opacity: 0; transform: translateY(32px) scale(.78); } }
   @keyframes revolve { from { opacity: 0; transform: translate(-20px, 18px) scale(.72) rotate(-26deg); } }
   @keyframes sail { from { translate: -22px 3px; } }
-  @keyframes sparkle { from { opacity: 0; scale: .65; } 60% { scale: 1.07; } }
+  @keyframes sparkle { from { opacity: 0; scale: .72; } 45% { scale: 1.06; } }
 }
 .desk[data-finishing=true] { z-index: 1; pointer-events: none; }
 .desk[data-finishing=true] .title { visibility: hidden; }
@@ -184,7 +187,7 @@ html:has(.player) { scrollbar-gutter: auto; }
 }
 @media (max-width: 1050px) {
   .actions > button span { display: none; }
-  .actions > button { min-width: 40px; padding-inline: 6px; }
+  .actions button { min-width: 40px; padding-inline: 6px; }
   .bar { grid-template-columns: 1fr minmax(220px, 36vw) 1fr; }
 }
 @media (max-width: 720px) {
@@ -203,7 +206,7 @@ html:has(.player) { scrollbar-gutter: auto; }
   .links button { padding-inline: 8px; }
 }
 @media (max-width: 380px) {
-  .actions > button { min-width: 34px; padding-inline: 4px; }
+  .actions button { min-width: 34px; padding-inline: 4px; }
   .links { flex-wrap: wrap; }
 }
 @media (max-height: 700px) {

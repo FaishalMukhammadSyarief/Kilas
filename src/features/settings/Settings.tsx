@@ -4,6 +4,8 @@ import { changePreferences } from '../../data/records'
 import { goals, type Preferences } from '../../data/model'
 import { playSound, setSoundSettings, useSoundSettings } from '../../shared/sound/sound'
 import { Button, Choice, Dropdown } from '../../shared/ui/Controls'
+import { Menu } from '../../shared/ui/ActionMenu'
+import controls from '../../shared/ui/Controls.module.css'
 import { Card } from '../../shared/ui/Layout'
 import { Dialog } from '../../shared/ui/Overlays'
 import { useCollection } from '../decks/collection'
@@ -15,13 +17,15 @@ import styles from './Settings.module.css'
 const themes = { light: Sun, dark: Moon, system: Monitor }
 
 function SoundSettings() {
+  const { preferences } = useCollection()
+  const launch = preferences.transition
   const { enabled, volume } = useSoundSettings()
   return (
     <div className={styles.row}>
       <span className={styles.icon}>{enabled ? <Volume2 size={22} /> : <VolumeX size={22} />}</span>
       <div>
         <h2>Sound effects</h2>
-        <p>Hear subtle clicks, card movements and study feedback.</p>
+        <p>Hear cards turn, slide and settle. Menus and ratings stay quiet.</p>
         <label className={styles.volume}>
           <input type="range" aria-label="Effects volume" min={1} max={100} value={volume}
             aria-valuetext={volume + '%'} disabled={!enabled}
@@ -32,9 +36,15 @@ function SoundSettings() {
       <div className={styles.sound}>
         <Choice type="switch" label="" aria-label="Sound effects" checked={enabled}
           onChange={event => setSoundSettings({ enabled: event.target.checked })} />
-        <Button variant="secondary" disabled={!enabled} onClick={() => playSound('complete')}>
+        <Menu label="Preview sounds" disabled={!enabled} className={controls.button + ' ' + controls.secondary} items={[
+          { label: 'Card flip', run: () => playSound('flip', true) },
+          { label: 'Card slide', run: () => playSound('page', true) },
+          { label: 'Shuffle', run: () => playSound('shuffle', true) },
+          { label: launch === 'horizon' ? 'Start · Horizon' : 'Start · Imprint', run: () => playSound(launch, true) },
+          { label: 'Session finish', run: () => playSound('complete', true) },
+        ]}>
           <Play size={15} aria-hidden />Preview
-        </Button>
+        </Menu>
       </div>
     </div>
   )

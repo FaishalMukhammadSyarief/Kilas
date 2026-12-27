@@ -22,6 +22,7 @@
   align-items: start;
   width: 100%;
 }
+:root[data-panel] .content { view-transition-name: panel-copy; }
 :root[data-launch] [data-resume-source] .content { view-transition-name: resume-copy; }
 .panel[data-scene=daily] { min-height: 264px; }
 .panel[data-scene=practice], .panel[data-scene=free] {

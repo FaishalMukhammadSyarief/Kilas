@@ -102,35 +102,44 @@
   35% { translate: 0 -10px; rotate: -7deg; scale: 1.08; }
 }
 
-/* Keep the text and illustrations at their natural proportions as the review
-   panel becomes the preview frame. The chrome retreats independently. */
-::view-transition-group(study-panel) { z-index: 2; }
+/* Push past the foreground, then settle into the wider shot. Keep the
+   lower image opaque throughout the dissolve, even across modes. */
+:root[data-panel]::view-transition-group(study-panel) {
+  z-index: 2;
+  animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+}
 ::view-transition-image-pair(study-panel) {
   overflow: clip;
   border-radius: var(--radius-card);
-  background: var(--color-petrol);
 }
 ::view-transition-old(study-panel), ::view-transition-new(study-panel) {
   height: 100%;
   object-fit: cover;
   mix-blend-mode: normal;
 }
-::view-transition-old(study-panel) {
-  animation: fadeOut 220ms ease-out both;
-}
-::view-transition-new(study-panel) {
-  animation: openLandscape 610ms var(--glide) 80ms both;
-}
-:root[data-back]::view-transition-old(study-panel) {
-  animation: openLandscape 440ms cubic-bezier(.6, 0, .9, .6) reverse both;
-}
+:root:not([data-back])::view-transition-old(study-panel),
 :root[data-back]::view-transition-new(study-panel) {
-  animation: fadeOut 315ms ease-in 200ms reverse both;
+  object-position: right bottom;
+  transform-origin: 34% bottom;
 }
-@keyframes openLandscape {
-  from { clip-path: circle(0% at 80% 50%); }
-  to { clip-path: circle(120% at 80% 50%); }
+::view-transition-old(study-panel) {
+  animation: pushPast 420ms cubic-bezier(.42, 0, .58, 1) both;
 }
+:root[data-back]::view-transition-old(study-panel) { transform-origin: 66% center; }
+::view-transition-new(study-panel) {
+  animation: pullBack var(--settle) cubic-bezier(.18, .65, .24, 1) var(--handoff) both,
+    fadeOut 260ms ease-in-out var(--handoff) reverse both;
+}
+@keyframes pushPast { to { scale: 1.64; } }
+@keyframes pullBack { from { scale: 1.26; } }
+
+/* Keep typography out of the camera move. */
+::view-transition-group(panel-copy), ::view-transition-group(panel-fan) { z-index: 3; }
+::view-transition-old(panel-copy) { animation: clearCopy 160ms ease-in both; }
+::view-transition-new(panel-copy) { animation: clearCopy 270ms ease-in 380ms reverse both; }
+::view-transition-old(panel-fan) { animation: tuckFan 170ms ease-in both; }
+@keyframes clearCopy { to { opacity: 0; translate: -18px 0; } }
+@keyframes tuckFan { to { opacity: 0; translate: 0 -22px; scale: .88; } }
 @keyframes fadeOut { to { opacity: 0; } }
 ::view-transition-old(navigation-rail) { animation: tuckRail 360ms ease-in both; }
 ::view-transition-new(navigation-rail) { animation: tuckRail 480ms cubic-bezier(.8, 0, .68, .8) 90ms reverse both; }

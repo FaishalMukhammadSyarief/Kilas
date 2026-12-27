@@ -36,7 +36,7 @@ export function BookmarkedCards({ cards, query, onChange }: Props) {
             <DeckIcon {...artwork[deck.art]} /><span>{title}</span><ArrowUpRight size={16} aria-hidden />
           </Link>
           <IconButton label="Remove bookmark" aria-label={'Remove bookmark from ' + title} icon={Bookmark}
-            aria-pressed onClick={() => save(bookmarkCard(card), { message: 'Card bookmark removed.' }, 'unmark')} />
+            aria-pressed onClick={() => save(bookmarkCard(card), { message: 'Card bookmark removed.' })} />
           <CardContent text={card.front} markdown={card.markdown} cardId={card.id} />
         </li>
       })}

@@ -151,11 +151,13 @@ function Desk({ deck, card, images }: { deck: Deck; card?: Flashcard; images: Im
   function append() {
     if (blocked || batch || card) return
     setMotion({ action: 'next', pull: 0 })
+    playSound('page')
     setSheets([...sheets, sheet()])
     setCursor(sheets.length)
     setPreview(false)
   }
   function remove() {
+    playSound('page')
     setMotion({ action: cursor ? 'previous' : 'next', pull: 0 })
     setSheets(sheets.filter(item => item !== current))
     setCursor(Math.max(0, cursor - 1))
@@ -174,6 +176,7 @@ function Desk({ deck, card, images }: { deck: Deck; card?: Flashcard; images: Im
   async function swapSides() {
     if (blocked || !canvas.current) return
     resumeWriting.current = true
+    playSound('flip')
     setSwapping(true)
     try {
       await exchange(canvas.current, preferences.direction, () => update(invert(current)))
@@ -238,7 +241,7 @@ function Desk({ deck, card, images }: { deck: Deck; card?: Flashcard; images: Im
         lock.current = true
         setBusy(true)
         const ok = await save(card ? editCard(card, pairs[0]) : addCards(deckId, pairs, origin),
-          { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' }, 'save')
+          { message: card ? 'Card updated.' : countLabel(pairs.length, 'card') + ' added.' })
         setFailed(!ok)
         if (ok && !(batch ? changed : !!text)) {
           clearDraft()

@@ -140,7 +140,7 @@ function DeckDetail({ entry }: { entry: string }) {
                       </span>
                       <div className={styles.actions}>
                         <IconButton label="Bookmark card" aria-label={'Bookmark card ' + number} icon={Bookmark} aria-pressed={card.bookmarked}
-                          onClick={() => save(bookmarkCard(card), undefined, card.bookmarked ? 'unmark' : 'bookmark')} />
+                          onClick={() => save(bookmarkCard(card))} />
                         <ActionMenu label={'Card options ' + number} actions={[
                           { label: 'Edit card', icon: Pencil, run: () => write(card) },
                           { label: 'Delete card', icon: Trash2, danger: true, run: () => setRemoving(card) },
